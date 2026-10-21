@@ -20,6 +20,7 @@ extension Content {
     @NSManaged public var domainName: String?
     @NSManaged public var domainIconUrl: String?
     @NSManaged public var isFavorite: Bool
+    @NSManaged public var favoritedAt: Date?
     @NSManaged public var creationDate: Date?
     @NSManaged public var category: Category?
     @NSManaged public var groups: NSSet?

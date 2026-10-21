@@ -1,6 +1,6 @@
 # Link Manager — Apple-native redesign: implementation plan
 
-**Date:** 2026-10-22 · **Status:** Approved 2026-10-22 · P0 done
+**Date:** 2026-10-22 · **Status:** Approved 2026-10-22 · P0, P1 done
 **Design source of truth:** Claude Design canvas "Link Manager App Design" — https://claude.ai/artifact/81VtRqXfNhRjqj2xB9rgQh (24 boards + Design language + Menus and actions)
 **Repo:** this folder · all work on `main` (founder decision, 2026-10-22)
 
@@ -25,7 +25,7 @@
 | Share extension | UIKit `ShareViewController`, saves instantly with no category, Lottie success/fail overlay, multi-link selection view |
 | Project format | Xcode 16+ synchronized folders: new files on disk join the app target automatically; extension membership is a list in `project.pbxproj` |
 | App Review risk found | `ShareExtension/Info.plist` uses `NSExtensionActivationRule = TRUEPREDICATE`. Apple rejects this for shipping apps; it must be replaced with a real rule (phase 6) |
-| Model bug found | `Content.groups` names `Content` as its inverse entity instead of `LinkGroup` (Xcode warns). Fixed in model v2 (P1). |
+| Model bug found | v1's `Content.groups` / `LinkGroup.links` inverses point at the wrong entities. Effect: v1 stored at most **one group per link**, and Core Data's automatic upgrade **crashes** on any schema change ("Unsupported relationship migration"). Handled in P1 by `LegacyStoreMigrator` (copy, not automatic upgrade); v2 has correct inverses. |
 | Other issues found | Thumbnails stored as absolute file URLs (breaks if container path changes); Google favicon service sends every domain to Google; Onboarding built but never shown; 2 s splash screen |
 
 ## 2. Decisions
@@ -68,7 +68,7 @@ ShareExtension/   ShareViewController (thin host) → ShareRootView (picking / m
 |---|---|
 | `Category` | add `symbolName` (SF Symbol), `colorName` (palette key), `sortOrder` (Int32), `builtInKey` (String, nil for custom), `createdAt`. Drop use of `thumbIcon`. |
 | `Content` | keep fields; `subtitle` becomes the **note**; add `favoritedAt` (for "date favorited" sort); thumbnail fields store **file names**, not absolute URLs |
-| `LinkGroup` | kept in v2 only for the one-time migration, removed in a later model version |
+| `LinkGroup` | v1 groups are converted to categories by `LegacyStoreMigrator` (no groups are copied). The entity stays in v2 only so today's Groups screens still compile; it is removed with model v3 in P8. |
 | Unsorted | not a row — it is `category == nil`. Deleting a category with "keep links" uses the existing Nullify rule. |
 
 Shared state for the extension: last-used category id in `UserDefaults(suiteName: appGroup)`.
@@ -106,7 +106,7 @@ Each phase: build both targets → run on simulator → founder can look → com
 | # | Phase | Work | Done when |
 |---|---|---|---|
 | P0 | Setup | Convert model to `.xcdatamodeld` (v1 = today), folders per §3, no behavior change | App runs exactly as today |
-| P1 | Data layer | Model v2 + migration (decision 1), `CategoryStore` (seed built-ins once, reorder, rename, delete keep/delete links, re-add built-in), `LinkStore`, `LinkSaver`, `ThumbnailStore`, `MetadataService` without Google | Unit tests pass (see §5); old data visible as categories/Unsorted |
+| P1 ✅ | Data layer | Model v2, `LegacyStoreMigrator` (v1 → v2 by copying, run before the store opens, in app and extension), built-ins seeded once on launch, `CategoryStore`, `LinkStore`, `LinkSaver`, `URLExtractor`, `ThumbnailStore`, `LinkDay`, `MetadataService` without Google; old `LinkViewModel` no longer makes domain categories | 28 unit tests pass; simulator's v1 store upgraded with no crash |
 | P2 | App shell | `RootTabView` with 3 tabs + glass + (decision 3), no splash, launch screen = Home background, accent `#0071E3` in AccentColor | Tabs switch; + opens a placeholder sheet |
 | P3 | Links | `LinkRow`, Home (day sections, search, sort), Link detail, Edit link, Move to, swipe + context menu (Menus board order), selection mode + bar, empty state | All row actions work from Home |
 | P4 | Categories | Categories tab, Category detail + menu, edit mode (reorder/delete/Suggested), Category editor (new + edit), delete dialog | Create → reorder → delete (both ways) → re-add built-in works |
@@ -138,4 +138,4 @@ Each phase: build both targets → run on simulator → founder can look → com
 
 ## 7. Next step
 
-P0 done (model versioned, App/Model/Data folders, both targets build, app runs unchanged). Next: P1 data layer.
+P0 and P1 done. Until P3/P4 replace the screens, the old UI runs on the new data: category chips show the built-in categories, the Groups tab starts empty, and new links go to Unsorted. Next: P2 app shell (tabs, glass + button, no splash).

@@ -21,6 +21,13 @@
 			remoteGlobalIDString = 9A32202A2F10808E00BC49E5;
 			remoteInfo = ShareExtension;
 		};
+		9A5E57A00000000000000006 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9A3220102F10802F00BC49E5 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9A3220172F10802F00BC49E5;
+			remoteInfo = "Link Manager";
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -40,6 +47,7 @@
 /* Begin PBXFileReference section */
 		9A3220182F10802F00BC49E5 /* Link Manager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Link Manager.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		9A32202B2F10808E00BC49E5 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		9A5E57A00000000000000001 /* Link ManagerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Link ManagerTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -53,11 +61,16 @@
 		9A3220492F10815700BC49E5 /* Exceptions for "Link Manager" folder in "ShareExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Data/CategoryStore.swift,
+				Data/LegacyStoreMigrator.swift,
+				Data/LinkSaver.swift,
 				Data/MetadataService.swift,
 				Data/Persistence.swift,
+				Data/ThumbnailStore.swift,
 				Lotties/fail.json,
 				Lotties/success.json,
 				"Model/Category+CoreDataClass.swift",
+				Model/CategoryColor.swift,
 				"Model/Content+CoreDataClass.swift",
 				"Model/LinkGroup+CoreDataClass.swift",
 				Model/LinkManager.xcdatamodeld,
@@ -86,6 +99,11 @@
 			path = ShareExtension;
 			sourceTree = "<group>";
 		};
+		9A5E57A00000000000000002 /* Link ManagerTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "Link ManagerTests";
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -106,6 +124,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9A5E57A00000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -114,6 +139,7 @@
 			children = (
 				9A32201A2F10802F00BC49E5 /* Link Manager */,
 				9A32202C2F10808E00BC49E5 /* ShareExtension */,
+				9A5E57A00000000000000002 /* Link ManagerTests */,
 				9AAC9ABE2F1A09460035B1E9 /* Frameworks */,
 				9A3220192F10802F00BC49E5 /* Products */,
 			);
@@ -124,6 +150,7 @@
 			children = (
 				9A3220182F10802F00BC49E5 /* Link Manager.app */,
 				9A32202B2F10808E00BC49E5 /* ShareExtension.appex */,
+				9A5E57A00000000000000001 /* Link ManagerTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -187,6 +214,29 @@
 			productReference = 9A32202B2F10808E00BC49E5 /* ShareExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		9A5E57A00000000000000008 /* Link ManagerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9A5E57A0000000000000000B /* Build configuration list for PBXNativeTarget "Link ManagerTests" */;
+			buildPhases = (
+				9A5E57A00000000000000003 /* Sources */,
+				9A5E57A00000000000000004 /* Frameworks */,
+				9A5E57A00000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9A5E57A00000000000000007 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				9A5E57A00000000000000002 /* Link ManagerTests */,
+			);
+			name = "Link ManagerTests";
+			packageProductDependencies = (
+			);
+			productName = "Link ManagerTests";
+			productReference = 9A5E57A00000000000000001 /* Link ManagerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -202,6 +252,10 @@
 					};
 					9A32202A2F10808E00BC49E5 = {
 						CreatedOnToolsVersion = 26.2;
+					};
+					9A5E57A00000000000000008 = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = 9A3220172F10802F00BC49E5;
 					};
 				};
 			};
@@ -225,6 +279,7 @@
 			targets = (
 				9A3220172F10802F00BC49E5 /* Link Manager */,
 				9A32202A2F10808E00BC49E5 /* ShareExtension */,
+				9A5E57A00000000000000008 /* Link ManagerTests */,
 			);
 		};
 /* End PBXProject section */
@@ -238,6 +293,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		9A3220292F10808E00BC49E5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9A5E57A00000000000000005 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -261,6 +323,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9A5E57A00000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -268,6 +337,11 @@
 			isa = PBXTargetDependency;
 			target = 9A32202A2F10808E00BC49E5 /* ShareExtension */;
 			targetProxy = 9A3220332F10808E00BC49E5 /* PBXContainerItemProxy */;
+		};
+		9A5E57A00000000000000007 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9A3220172F10802F00BC49E5 /* Link Manager */;
+			targetProxy = 9A5E57A00000000000000006 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -525,6 +599,50 @@
 			};
 			name = Release;
 		};
+		9A5E57A00000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2BSGF4F3MA;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hiren.LinkManagerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Link Manager.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Link Manager";
+			};
+			name = Debug;
+		};
+		9A5E57A0000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2BSGF4F3MA;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hiren.LinkManagerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Link Manager.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Link Manager";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -551,6 +669,15 @@
 			buildConfigurations = (
 				9A3220382F10808E00BC49E5 /* Debug */,
 				9A3220392F10808E00BC49E5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9A5E57A0000000000000000B /* Build configuration list for PBXNativeTarget "Link ManagerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9A5E57A00000000000000009 /* Debug */,
+				9A5E57A0000000000000000A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -14,7 +14,12 @@ extension Category {
 
     @NSManaged public var id: UUID?
     @NSManaged public var name: String?
-    @NSManaged public var thumbIcon: String? // SF Symbol name or URL
+    @NSManaged public var thumbIcon: String? // v1 only: domain icon URL, no longer used
+    @NSManaged public var symbolName: String?
+    @NSManaged public var colorName: String?
+    @NSManaged public var sortOrder: Int32
+    @NSManaged public var builtInKey: String?
+    @NSManaged public var createdAt: Date?
     @NSManaged public var contents: NSSet?
 
 }

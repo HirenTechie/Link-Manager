@@ -66,7 +66,12 @@ class MetadataService {
         return components.first?.capitalized
     }
     
-    func getFaviconURL(for domain: String) -> URL? {
-        return URL(string: "https://www.google.com/s2/favicons?sz=64&domain=\(domain)")
+    /// The host as people read it: "instagram.com" for https://www.instagram.com/reel/…
+    nonisolated static func displayDomain(for url: URL) -> String? {
+        guard var host = url.host()?.lowercased(), !host.isEmpty else { return nil }
+        for prefix in ["www.", "m."] where host.hasPrefix(prefix) {
+            host.removeFirst(prefix.count)
+        }
+        return host
     }
 }
