@@ -53,17 +53,17 @@
 		9A3220492F10815700BC49E5 /* Exceptions for "Link Manager" folder in "ShareExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				"Core data/LinkManager.xcdatamodel",
+				Data/MetadataService.swift,
+				Data/Persistence.swift,
 				Lotties/fail.json,
 				Lotties/success.json,
+				"Model/Category+CoreDataClass.swift",
+				"Model/Content+CoreDataClass.swift",
+				"Model/LinkGroup+CoreDataClass.swift",
+				Model/LinkManager.xcdatamodeld,
 				Shared/AnimationManager.swift,
-				"Shared/Category+CoreDataClass.swift",
-				"Shared/Content+CoreDataClass.swift",
-				"Shared/LinkGroup+CoreDataClass.swift",
 				Shared/LinkSelectionView.swift,
 				Shared/LottieView.swift,
-				Shared/MetadataService.swift,
-				Shared/Persistence.swift,
 			);
 			target = 9A32202A2F10808E00BC49E5 /* ShareExtension */;
 		};
