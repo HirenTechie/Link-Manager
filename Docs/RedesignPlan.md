@@ -1,6 +1,6 @@
 # Link Manager — Apple-native redesign: implementation plan
 
-**Date:** 2026-10-22 · **Status:** Approved 2026-10-22 · P0, P1, P2 done
+**Date:** 2026-10-22 · **Status:** Approved 2026-10-22 · P0, P1, P2, P3 done
 **Design source of truth:** Claude Design canvas "Link Manager App Design" — https://claude.ai/artifact/81VtRqXfNhRjqj2xB9rgQh (24 boards + Design language + Menus and actions)
 **Repo:** this folder · all work on `main` (founder decision, 2026-10-22)
 
@@ -108,7 +108,7 @@ Each phase: build both targets → run on simulator → founder can look → com
 | P0 | Setup | Convert model to `.xcdatamodeld` (v1 = today), folders per §3, no behavior change | App runs exactly as today |
 | P1 ✅ | Data layer | Model v2, `LegacyStoreMigrator` (v1 → v2 by copying, run before the store opens, in app and extension), built-ins seeded once on launch, `CategoryStore`, `LinkStore`, `LinkSaver`, `URLExtractor`, `ThumbnailStore`, `LinkDay`, `MetadataService` without Google; old `LinkViewModel` no longer makes domain categories | 28 unit tests pass; simulator's v1 store upgraded with no crash |
 | P2 ✅ | App shell | `RootTabView` with Home / Categories / Favorites + glass + (`role: .search` tab, labelled "New link"), splash and unused Onboarding removed, launch screen color `LaunchBackground` (= Home background), accent `#0071E3` / dark `#0A84FF` | Tabs switch; + opens New link from any tab and returns to that tab. Categories tab is a placeholder until P4 |
-| P3 | Links | `LinkRow`, Home (day sections, search, sort), Link detail, Edit link, Move to, swipe + context menu (Menus board order), selection mode + bar, empty state | All row actions work from Home |
+| P3 ✅ | Links | `LinkRow`, Home (day sections, search, sort), Link detail, Edit link, Move to, swipe + context menu (Menus board order), selection mode + bar, empty state | All row actions work from Home |
 | P4 | Categories | Categories tab, Category detail + menu, edit mode (reorder/delete/Suggested), Category editor (new + edit), delete dialog | Create → reorder → delete (both ways) → re-add built-in works |
 | P5 | New link + Favorites | `NewLinkSheet` (single + several links via `MultiLinkPicker`), Favorites tab with chips | Paste text with 3 links → choose → saved to chosen category |
 | P6 | Share extension | `ShareRootView` (SwiftUI), category chips with last used, several-links flow, Saved / Couldn't save per Menus board timings + haptics, background context save, **real activation rule** (`NSExtensionActivationSupportsWebURLWithMaxCount = 20`, `NSExtensionActivationSupportsText`), drop Lottie from extension | Share from Safari, YouTube, Notes (text with links) on device; extension memory stays well under limit |
@@ -138,4 +138,4 @@ Each phase: build both targets → run on simulator → founder can look → com
 
 ## 7. Next step
 
-P0 and P1 done. Until P3/P4 replace the screens, the old UI runs on the new data: category chips show the built-in categories, the Groups tab starts empty, and new links go to Unsorted. Next: P3 links (Home, link row, link detail, edit, move, swipe, long-press menu, select mode).
+P0 and P1 done. Until P3/P4 replace the screens, the old UI runs on the new data: category chips show the built-in categories, the Groups tab starts empty, and new links go to Unsorted. Next: P4 categories (Categories tab, category detail + menu, edit mode with reorder/delete/Suggested, delete dialog). The New/Edit category sheet and the category picker were pulled forward into P3 because Move to needs them.

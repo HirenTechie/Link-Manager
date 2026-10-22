@@ -1,0 +1,316 @@
+import CoreData
+import SwiftUI
+
+/// What a links list shows.
+enum LinkScope: Equatable {
+    case all
+    case favorites
+    case category(Category)
+    case unsorted
+
+    var predicate: NSPredicate? {
+        switch self {
+        case .all: nil
+        case .favorites: NSPredicate(format: "isFavorite == YES")
+        case .category(let category): NSPredicate(format: "category == %@", category)
+        case .unsorted: NSPredicate(format: "category == nil")
+        }
+    }
+}
+
+/// The links list behind Home, Favorites and (later) category screens: day sections, search,
+/// sort, swipe actions, long-press menu and select mode. Put it inside a NavigationStack.
+struct LinksListView: View {
+    let scope: LinkScope
+    let title: String
+
+    @FetchRequest private var fetched: FetchedResults<Content>
+    @Environment(\.managedObjectContext) private var context
+    @Environment(\.openURL) private var openURL
+    @Environment(\.presentNewLink) private var presentNewLink
+    @EnvironmentObject private var viewModel: LinkViewModel
+
+    @AppStorage("linksSortField") private var sortField: LinkSortField = .date
+    @AppStorage("linksSortAscending") private var sortAscending = false
+
+    @State private var search = ""
+    @State private var editMode: EditMode = .inactive
+    @State private var selection = Set<NSManagedObjectID>()
+    @State private var preselect: NSManagedObjectID?
+    @State private var detail: Content?
+    @State private var editing: Content?
+    @State private var moving: MoveRequest?
+    @State private var pendingDelete: [Content] = []
+    @State private var failedAction: String?
+
+    init(scope: LinkScope, title: String) {
+        self.scope = scope
+        self.title = title
+        _fetched = FetchRequest(
+            sortDescriptors: [NSSortDescriptor(keyPath: \Content.creationDate, ascending: false)],
+            predicate: scope.predicate,
+            animation: .default
+        )
+    }
+
+    private struct MoveRequest: Identifiable {
+        let id = UUID()
+        let links: [Content]
+    }
+
+    private var isSelecting: Bool { editMode.isEditing }
+
+    private var links: [Content] {
+        LinkQuery.apply(Array(fetched), search: search, field: sortField, ascending: sortAscending)
+    }
+
+    private var selectedLinks: [Content] { links.filter { selection.contains($0.objectID) } }
+
+    var body: some View {
+        let shown = links
+        List(selection: $selection) {
+            if sortField == .date {
+                ForEach(LinkDay.sections(shown, date: \.creationDate), id: \.day) { section in
+                    Section {
+                        ForEach(section.items, id: \.objectID, content: row)
+                    } header: {
+                        Text(section.day.title)
+                    }
+                    .headerProminence(.increased)
+                }
+            } else {
+                Section {
+                    ForEach(shown, id: \.objectID, content: row)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .environment(\.editMode, $editMode)
+        .overlay { emptyState(shownCount: shown.count) }
+        .navigationTitle(isSelecting ? "\(selection.count) selected" : title)
+        .navigationBarTitleDisplayMode(isSelecting ? .inline : .large)
+        .searchable(text: $search, prompt: searchPrompt)
+        .toolbar { toolbarContent(shown) }
+        // Hidden while selecting and while a link is open (canvas: Link detail has no tab bar).
+        // Set here, on the stack's root, because iOS 26 ignores it on the pushed screen.
+        .toolbar(isSelecting || detail != nil ? .hidden : .visible, for: .tabBar)
+        .navigationDestination(item: $detail) { LinkDetailView(link: $0) }
+        .sheet(item: $editing) { link in
+            EditLinkSheet(link: link) { delete([link], confirm: false) }
+        }
+        .sheet(item: $moving) { request in
+            MoveToCategorySheet(links: request.links) { exitSelection() }
+        }
+        .confirmationDialog(
+            pendingDelete.count == 1 ? "Delete this link?" : "Delete \(pendingDelete.count) links?",
+            isPresented: Binding(get: { !pendingDelete.isEmpty }, set: { if !$0 { pendingDelete = [] } }),
+            titleVisibility: .visible
+        ) {
+            Button(pendingDelete.count == 1 ? "Delete Link" : "Delete Links", role: .destructive) {
+                delete(pendingDelete, confirm: false)
+            }
+        } message: {
+            Text("This can't be undone.")
+        }
+        .alert(failedAction ?? "", isPresented: Binding(get: { failedAction != nil }, set: { if !$0 { failedAction = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Try again in a moment.")
+        }
+        .refreshable { await viewModel.refresh() }
+        .animation(.default, value: isSelecting)
+        .onChange(of: isSelecting) { _, selecting in
+            // List clears its selection while it switches to edit mode, so set the pick afterwards.
+            guard selecting, let id = preselect else { return }
+            preselect = nil
+            DispatchQueue.main.async { selection = [id] }
+        }
+    }
+
+    // MARK: - Rows
+
+    private func row(_ link: Content) -> some View {
+        Button {
+            if !isSelecting { detail = link }
+        } label: {
+            LinkRow(link: link)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button {
+                setFavorite([link], to: !link.isFavorite)
+            } label: {
+                Label(link.isFavorite ? "Unfavorite" : "Favorite", systemImage: link.isFavorite ? "heart.slash" : "heart")
+            }
+            .tint(link.isFavorite ? .gray : .pink)
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            // The first button sits next to the screen edge, so Delete is last in reading order.
+            Button(role: .destructive) {
+                pendingDelete = [link]
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            Button {
+                moving = MoveRequest(links: [link])
+            } label: {
+                Label("Move", systemImage: "folder")
+            }
+            .tint(.blue)
+        }
+        .contextMenu {
+            contextMenu(for: link)
+        } preview: {
+            LinkPreviewCard(link: link)
+        }
+    }
+
+    /// Order from the Menus board: Open, Copy, Share | Favorite, Move, Edit | Select | Delete.
+    @ViewBuilder
+    private func contextMenu(for link: Content) -> some View {
+        if let url = link.url {
+            Button { openURL(url) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+            Button { UIPasteboard.general.string = url.absoluteString } label: { Label("Copy Link", systemImage: "doc.on.doc") }
+            ShareLink(item: url) { Label("Share…", systemImage: "square.and.arrow.up") }
+            Divider()
+        }
+        Button { setFavorite([link], to: !link.isFavorite) } label: {
+            Label(link.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: link.isFavorite ? "heart.slash" : "heart")
+        }
+        Button { moving = MoveRequest(links: [link]) } label: { Label("Move to Category…", systemImage: "folder") }
+        Button { editing = link } label: { Label("Edit", systemImage: "pencil") }
+        Divider()
+        Button { beginSelecting(with: link) } label: { Label("Select", systemImage: "checkmark.circle") }
+        Divider()
+        Button(role: .destructive) { pendingDelete = [link] } label: { Label("Delete", systemImage: "trash") }
+    }
+
+    // MARK: - Toolbar
+
+    @ToolbarContentBuilder
+    private func toolbarContent(_ shown: [Content]) -> some ToolbarContent {
+        if isSelecting {
+            ToolbarItem(placement: .topBarLeading) {
+                let allSelected = !shown.isEmpty && selection.count == shown.count
+                Button(allSelected ? "Deselect All" : "Select All") {
+                    selection = allSelected ? [] : Set(shown.map(\.objectID))
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Done", role: .confirm, action: exitSelection)
+            }
+            ToolbarItemGroup(placement: .bottomBar) {
+                let picked = selectedLinks
+                let allFavorite = !picked.isEmpty && picked.allSatisfy(\.isFavorite)
+                Button { setFavorite(picked, to: !allFavorite) } label: {
+                    Label(allFavorite ? "Unfavorite" : "Favorite", systemImage: allFavorite ? "heart.slash" : "heart")
+                }
+                .disabled(picked.isEmpty)
+                Spacer()
+                Button { moving = MoveRequest(links: picked) } label: { Label("Move", systemImage: "folder") }
+                    .disabled(picked.isEmpty)
+                Spacer()
+                Button(role: .destructive) { pendingDelete = picked } label: { Label("Delete", systemImage: "trash") }
+                    .disabled(picked.isEmpty)
+            }
+        } else if !fetched.isEmpty {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { beginSelecting(with: nil) } label: { Label("Select", systemImage: "checklist") }
+                Menu {
+                    Picker("Sort by", selection: $sortField) {
+                        ForEach(LinkSortField.allCases) { Text($0.name).tag($0) }
+                    }
+                    Picker("Order", selection: $sortAscending) {
+                        Text(sortField.orderName(ascending: false)).tag(false)
+                        Text(sortField.orderName(ascending: true)).tag(true)
+                    }
+                } label: {
+                    Label("Sort", systemImage: "arrow.up.arrow.down")
+                }
+                .onChange(of: sortField) { _, field in sortAscending = field.defaultAscending }
+            }
+        }
+    }
+
+    // MARK: - Empty states
+
+    private var searchPrompt: String {
+        if case .favorites = scope { "Search favorites" } else { "Search links" }
+    }
+
+    @ViewBuilder
+    private func emptyState(shownCount: Int) -> some View {
+        if shownCount == 0 {
+            if !search.trimmingCharacters(in: .whitespaces).isEmpty {
+                ContentUnavailableView.search(text: search)
+            } else {
+                switch scope {
+                case .favorites:
+                    ContentUnavailableView(
+                        "No favorites yet",
+                        systemImage: "heart",
+                        description: Text("Tap the heart on a link to keep it here.")
+                    )
+                case .unsorted:
+                    ContentUnavailableView(
+                        "Nothing unsorted",
+                        systemImage: "tray",
+                        description: Text("Every link has a category.")
+                    )
+                case .category:
+                    ContentUnavailableView(
+                        "No links yet",
+                        systemImage: "link",
+                        description: Text("Links you move here will show up.")
+                    )
+                case .all:
+                    ContentUnavailableView {
+                        Label("No links yet", systemImage: "link")
+                    } description: {
+                        Text("Share a link from any app, or tap + to paste one.")
+                    } actions: {
+                        Button("Add your first link", action: presentNewLink)
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.large)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Actions
+
+    private func beginSelecting(with link: Content?) {
+        selection = []
+        preselect = link?.objectID
+        withAnimation { editMode = .active }
+    }
+
+    private func exitSelection() {
+        withAnimation { editMode = .inactive }
+        selection = []
+    }
+
+    private func setFavorite(_ links: [Content], to value: Bool) {
+        do {
+            try LinkStore(context: context).setFavorite(links, to: value)
+            if isSelecting { exitSelection() }
+        } catch {
+            context.rollback()
+            failedAction = "Couldn't update favorites"
+        }
+    }
+
+    private func delete(_ links: [Content], confirm: Bool) {
+        do {
+            try LinkStore(context: context).delete(links)
+            pendingDelete = []
+            if isSelecting { exitSelection() }
+        } catch {
+            context.rollback()
+            failedAction = "Couldn't delete the links"
+        }
+    }
+}

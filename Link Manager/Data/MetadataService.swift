@@ -5,7 +5,6 @@ import UIKit
 
 struct LinkMetadata {
     let title: String?
-    let iconData: Data?
     let imageData: Data?
     let url: URL
     let description: String?
@@ -22,12 +21,7 @@ class MetadataService {
         let provider = LPMetadataProvider() 
         let metadata = try await provider.startFetchingMetadata(for: url)
         
-        var iconData: Data?
         var imageData: Data?
-        
-        if let iconProvider = metadata.iconProvider {
-            iconData = try? await loadData(from: iconProvider)
-        }
         
         if let imageProvider = metadata.imageProvider {
             imageData = try? await loadData(from: imageProvider)
@@ -35,7 +29,6 @@ class MetadataService {
         
         return LinkMetadata(
             title: metadata.title,
-            iconData: iconData,
             imageData: imageData,
             url: metadata.url ?? url,
             description: nil // Native LPLinkMetadata doesn't expose description directly accessible

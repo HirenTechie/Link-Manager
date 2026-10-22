@@ -58,10 +58,7 @@ class LinkViewModel: ObservableObject {
             let id = content.id?.uuidString ?? UUID().uuidString
             let timestamp = Int(Date().timeIntervalSince1970)
             if let imageData = metadata.imageData {
-                content.thumbIconUrl = saveImageToDisk(data: imageData, name: "thumb_\(id)_\(timestamp)")
-            }
-            if let iconData = metadata.iconData {
-                content.domainIconUrl = saveImageToDisk(data: iconData, name: "icon_\(id)_\(timestamp)")
+                content.thumbIconUrl = ThumbnailStore.save(imageData, name: "thumb_\(id)_\(timestamp)")
             }
 
             // Uses the resolved URL (e.g. "amzn.in" → "amazon.in")
@@ -129,29 +126,5 @@ class LinkViewModel: ObservableObject {
 
     private func saveContext() {
         PersistenceController.shared.save(context: context)
-    }
-
-    private func saveImageToDisk(data: Data, name: String) -> String? {
-        ImageStorageService.shared.save(data: data, name: name)
-    }
-}
-
-final class ImageStorageService {
-    static let shared = ImageStorageService()
-    private init() {}
-
-    func save(data: Data, name: String) -> String? {
-        guard let containerURL = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: PersistenceController.appGroupIdentifier)
-        else { return nil }
-
-        let fileURL = containerURL.appendingPathComponent(name + ".png")
-        do {
-            try data.write(to: fileURL)
-            return fileURL.absoluteString
-        } catch {
-            print("ImageStorageService: failed to save \(name) — \(error)")
-            return nil
-        }
     }
 }

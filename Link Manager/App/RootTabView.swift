@@ -12,22 +12,20 @@ struct RootTabView: View {
     }
 
     @StateObject private var viewModel: LinkViewModel
-    @StateObject private var groupViewModel: LinkGroupViewModel
-    @StateObject private var appState = AppState()
     @State private var selectedTab: AppTab = .home
     @State private var lastContentTab: AppTab = .home
     @State private var isShowingNewLink = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let context = PersistenceController.shared.container.viewContext
         _viewModel = StateObject(wrappedValue: LinkViewModel(context: context))
-        _groupViewModel = StateObject(wrappedValue: LinkGroupViewModel(context: context))
     }
 
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Home", systemImage: "link", value: AppTab.home) {
-                HomeContentView(viewModel: viewModel, groupViewModel: groupViewModel, showFavoritesOnly: false)
+                NavigationStack { LinksListView(scope: .all, title: "Links") }
             }
 
             Tab("Categories", systemImage: "folder", value: AppTab.categories) {
@@ -35,14 +33,15 @@ struct RootTabView: View {
             }
 
             Tab("Favorites", systemImage: "heart", value: AppTab.favorites) {
-                HomeContentView(viewModel: viewModel, groupViewModel: groupViewModel, showFavoritesOnly: true)
+                NavigationStack { LinksListView(scope: .favorites, title: "Favorites") }
             }
 
             Tab("New link", systemImage: "plus", value: AppTab.newLink, role: .search) {
                 Color.clear
             }
         }
-        .environmentObject(appState)
+        .environmentObject(viewModel)
+        .environment(\.presentNewLink) { isShowingNewLink = true }
         .onChange(of: selectedTab) { _, newTab in
             if newTab == .newLink {
                 selectedTab = lastContentTab
@@ -50,6 +49,11 @@ struct RootTabView: View {
             } else {
                 lastContentTab = newTab
             }
+        }
+        .task { await viewModel.refresh() }
+        .onChange(of: scenePhase) { _, phase in
+            // Pick up links saved by the Share Extension while the app was in the background.
+            if phase == .active { Task { await viewModel.refresh() } }
         }
         .sheet(isPresented: $isShowingNewLink) {
             AddLinkView(viewModel: viewModel)

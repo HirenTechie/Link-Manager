@@ -3,8 +3,6 @@ import SwiftUI
 struct AddLinkView: View {
     @Environment(\.presentationMode) var presentationMode
     var viewModel: LinkViewModel
-    var targetGroup: LinkGroup?
-    var groupViewModel: LinkGroupViewModel?
 
     // Callback for success animation
     var onSuccess: (() -> Void)? = nil
@@ -212,11 +210,7 @@ struct AddLinkView: View {
             let subtitle = cleanText.isEmpty ? nil : cleanText
 
             Task {
-                let newContent = await viewModel.addLink(url: singleURL, subtitle: subtitle)
-
-                if let group = targetGroup, let groupVM = groupViewModel {
-                    groupVM.addLinksToGroup(group: group, links: [newContent])
-                }
+                _ = await viewModel.addLink(url: singleURL, subtitle: subtitle)
 
                 // onSuccess?() // Disable home view animation since we are staying here
                 handleLocalSuccess()
@@ -232,10 +226,7 @@ struct AddLinkView: View {
         showSelectionView = false
         Task {
             for url in urls {
-                let newContent = await viewModel.addLink(url: url)
-                if let group = targetGroup, let groupVM = groupViewModel {
-                    groupVM.addLinksToGroup(group: group, links: [newContent])
-                }
+                _ = await viewModel.addLink(url: url)
             }
             // Show success then dismiss everything
             hideKeyboard()

@@ -26,6 +26,14 @@ nonisolated enum CategoryColor: String, CaseIterable, Identifiable, Sendable {
     }
 
     var displayName: String { rawValue.capitalized }
+
+    /// The color for a new category: the one used least so far, so new categories look different.
+    /// Ties go to the first color in the palette order.
+    static func suggested(avoiding used: [CategoryColor]) -> CategoryColor {
+        allCases.min { lhs, rhs in
+            used.filter { $0 == lhs }.count < used.filter { $0 == rhs }.count
+        } ?? fallback
+    }
 }
 
 /// SF Symbols offered in the New category sheet, in grid order.

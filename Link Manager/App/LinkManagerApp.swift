@@ -5,6 +5,12 @@ import SwiftUI
 struct LinkManagerApp: App {
     let persistenceController = PersistenceController.shared
 
+    init() {
+        #if DEBUG
+        SampleData.seedIfRequested(context: persistenceController.container.viewContext)
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             // No splash screen: the launch screen (Info.plist) uses the same background as Home.
