@@ -83,6 +83,7 @@ struct LinkDetailView: View {
         }
         .listStyle(.insetGrouped)
         .navigationBarTitleDisplayMode(.inline)
+        .hidesTabBar()
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {

@@ -12,6 +12,7 @@ struct RootTabView: View {
     }
 
     @StateObject private var viewModel: LinkViewModel
+    @StateObject private var tabBar = TabBarVisibility()
     @State private var selectedTab: AppTab = .home
     @State private var lastContentTab: AppTab = .home
     @State private var isShowingNewLink = false
@@ -25,15 +26,22 @@ struct RootTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Home", systemImage: "link", value: AppTab.home) {
-                NavigationStack { LinksListView(scope: .all, title: "Links") }
+                NavigationStack {
+                    LinksListView(scope: .all, title: "Links")
+                        .toolbarVisibility(tabBar.isHidden ? .hidden : .visible, for: .tabBar)
+                }
             }
 
             Tab("Categories", systemImage: "folder", value: AppTab.categories) {
-                CategoriesPlaceholderView()
+                CategoriesTab()
+                    .toolbarVisibility(tabBar.isHidden ? .hidden : .visible, for: .tabBar)
             }
 
             Tab("Favorites", systemImage: "heart", value: AppTab.favorites) {
-                NavigationStack { LinksListView(scope: .favorites, title: "Favorites") }
+                NavigationStack {
+                    LinksListView(scope: .favorites, title: "Favorites")
+                        .toolbarVisibility(tabBar.isHidden ? .hidden : .visible, for: .tabBar)
+                }
             }
 
             Tab("New link", systemImage: "plus", value: AppTab.newLink, role: .search) {
@@ -41,6 +49,7 @@ struct RootTabView: View {
             }
         }
         .environmentObject(viewModel)
+        .environmentObject(tabBar)
         .environment(\.presentNewLink) { isShowingNewLink = true }
         .onChange(of: selectedTab) { _, newTab in
             if newTab == .newLink {
@@ -57,20 +66,6 @@ struct RootTabView: View {
         }
         .sheet(isPresented: $isShowingNewLink) {
             AddLinkView(viewModel: viewModel)
-        }
-    }
-}
-
-/// Stand-in until the Categories tab is built (plan P4).
-private struct CategoriesPlaceholderView: View {
-    var body: some View {
-        NavigationStack {
-            ContentUnavailableView(
-                "Categories",
-                systemImage: "folder",
-                description: Text("Your categories will show here.")
-            )
-            .navigationTitle("Categories")
         }
     }
 }

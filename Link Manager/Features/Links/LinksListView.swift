@@ -28,6 +28,7 @@ struct LinksListView: View {
     @Environment(\.managedObjectContext) private var context
     @Environment(\.openURL) private var openURL
     @Environment(\.presentNewLink) private var presentNewLink
+    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var viewModel: LinkViewModel
 
     @AppStorage("linksSortField") private var sortField: LinkSortField = .date
@@ -42,6 +43,8 @@ struct LinksListView: View {
     @State private var moving: MoveRequest?
     @State private var pendingDelete: [Content] = []
     @State private var failedAction: String?
+    @State private var editingCategory: Category?
+    @State private var categoryToDelete: Category?
 
     init(scope: LinkScope, title: String) {
         self.scope = scope
@@ -60,6 +63,18 @@ struct LinksListView: View {
 
     private var isSelecting: Bool { editMode.isEditing }
 
+    private var scopeCategory: Category? {
+        if case .category(let category) = scope { category } else { nil }
+    }
+
+    /// Home and Favorites group by day; a category is one flat list (canvas: Category detail).
+    private var groupsByDay: Bool {
+        switch scope {
+        case .all, .favorites: sortField == .date
+        case .category, .unsorted: false
+        }
+    }
+
     private var links: [Content] {
         LinkQuery.apply(Array(fetched), search: search, field: sortField, ascending: sortAscending)
     }
@@ -67,9 +82,42 @@ struct LinksListView: View {
     private var selectedLinks: [Content] { links.filter { selection.contains($0.objectID) } }
 
     var body: some View {
+        listView
+            .sheet(item: $editing) { link in
+                EditLinkSheet(link: link) { delete([link], confirm: false) }
+            }
+            .sheet(item: $moving) { request in
+                MoveToCategorySheet(links: request.links) { exitSelection() }
+            }
+            .sheet(item: $editingCategory) { category in
+                CategoryEditorSheet(mode: .edit(category))
+            }
+            .deleteCategoryDialog($categoryToDelete, context: context) { dismiss() }
+            .confirmationDialog(
+                pendingDelete.count == 1 ? "Delete this link?" : "Delete \(pendingDelete.count) links?",
+                isPresented: Binding(get: { !pendingDelete.isEmpty }, set: { if !$0 { pendingDelete = [] } }),
+                titleVisibility: .visible
+            ) {
+                Button(pendingDelete.count == 1 ? "Delete Link" : "Delete Links", role: .destructive) {
+                    delete(pendingDelete, confirm: false)
+                }
+            } message: {
+                Text("This can't be undone.")
+            }
+            .alert(failedAction ?? "", isPresented: Binding(get: { failedAction != nil }, set: { if !$0 { failedAction = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Try again in a moment.")
+            }
+    }
+
+    private var listView: some View {
         let shown = links
-        List(selection: $selection) {
-            if sortField == .date {
+        return List(selection: $selection) {
+            if let category = scopeCategory {
+                categoryHeader(category)
+            }
+            if groupsByDay {
                 ForEach(LinkDay.sections(shown, date: \.creationDate), id: \.day) { section in
                     Section {
                         ForEach(section.items, id: \.objectID, content: row)
@@ -87,36 +135,14 @@ struct LinksListView: View {
         .listStyle(.insetGrouped)
         .environment(\.editMode, $editMode)
         .overlay { emptyState(shownCount: shown.count) }
-        .navigationTitle(isSelecting ? "\(selection.count) selected" : title)
-        .navigationBarTitleDisplayMode(isSelecting ? .inline : .large)
+        .navigationTitle(isSelecting ? "\(selection.count) selected" : (scopeCategory == nil ? title : ""))
+        .navigationBarTitleDisplayMode(isSelecting || scopeCategory != nil ? .inline : .large)
         .searchable(text: $search, prompt: searchPrompt)
-        .toolbar { toolbarContent(shown) }
-        // Hidden while selecting and while a link is open (canvas: Link detail has no tab bar).
-        // Set here, on the stack's root, because iOS 26 ignores it on the pushed screen.
-        .toolbar(isSelecting || detail != nil ? .hidden : .visible, for: .tabBar)
+        .toolbar { if isSelecting { selectionToolbar(shown) } }
+        .toolbar { if !isSelecting && scopeCategory != nil { categoryToolbar } }
+        .toolbar { if !isSelecting && scopeCategory == nil && !fetched.isEmpty { sortToolbar } }
+        .hidesTabBar(isSelecting)
         .navigationDestination(item: $detail) { LinkDetailView(link: $0) }
-        .sheet(item: $editing) { link in
-            EditLinkSheet(link: link) { delete([link], confirm: false) }
-        }
-        .sheet(item: $moving) { request in
-            MoveToCategorySheet(links: request.links) { exitSelection() }
-        }
-        .confirmationDialog(
-            pendingDelete.count == 1 ? "Delete this link?" : "Delete \(pendingDelete.count) links?",
-            isPresented: Binding(get: { !pendingDelete.isEmpty }, set: { if !$0 { pendingDelete = [] } }),
-            titleVisibility: .visible
-        ) {
-            Button(pendingDelete.count == 1 ? "Delete Link" : "Delete Links", role: .destructive) {
-                delete(pendingDelete, confirm: false)
-            }
-        } message: {
-            Text("This can't be undone.")
-        }
-        .alert(failedAction ?? "", isPresented: Binding(get: { failedAction != nil }, set: { if !$0 { failedAction = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Try again in a moment.")
-        }
         .refreshable { await viewModel.refresh() }
         .animation(.default, value: isSelecting)
         .onChange(of: isSelecting) { _, selecting in
@@ -133,7 +159,7 @@ struct LinksListView: View {
         Button {
             if !isSelecting { detail = link }
         } label: {
-            LinkRow(link: link)
+            LinkRow(link: link, showsCategory: scopeCategory == nil)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -189,46 +215,127 @@ struct LinksListView: View {
     // MARK: - Toolbar
 
     @ToolbarContentBuilder
-    private func toolbarContent(_ shown: [Content]) -> some ToolbarContent {
-        if isSelecting {
-            ToolbarItem(placement: .topBarLeading) {
-                let allSelected = !shown.isEmpty && selection.count == shown.count
-                Button(allSelected ? "Deselect All" : "Select All") {
-                    selection = allSelected ? [] : Set(shown.map(\.objectID))
+    private func selectionToolbar(_ shown: [Content]) -> some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            let allSelected = !shown.isEmpty && selection.count == shown.count
+            Button(allSelected ? "Deselect All" : "Select All") {
+                selection = allSelected ? [] : Set(shown.map(\.objectID))
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Done", role: .confirm, action: exitSelection)
+        }
+        ToolbarItemGroup(placement: .bottomBar) {
+            selectionActions
+        }
+    }
+
+    @ViewBuilder
+    private var selectionActions: some View {
+        let picked = selectedLinks
+        let allFavorite = !picked.isEmpty && picked.allSatisfy(\.isFavorite)
+        Button { setFavorite(picked, to: !allFavorite) } label: {
+            Label(allFavorite ? "Unfavorite" : "Favorite", systemImage: allFavorite ? "heart.slash" : "heart")
+        }
+        .disabled(picked.isEmpty)
+        Spacer()
+        Button { moving = MoveRequest(links: picked) } label: { Label("Move", systemImage: "folder") }
+            .disabled(picked.isEmpty)
+        Spacer()
+        Button(role: .destructive) { pendingDelete = picked } label: { Label("Delete", systemImage: "trash") }
+            .disabled(picked.isEmpty)
+    }
+
+    @ToolbarContentBuilder
+    private var sortToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button { beginSelecting(with: nil) } label: { Label("Select", systemImage: "checklist") }
+            Menu {
+                Picker("Sort by", selection: $sortField) {
+                    ForEach(LinkSortField.allCases) { Text($0.name).tag($0) }
                 }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Done", role: .confirm, action: exitSelection)
-            }
-            ToolbarItemGroup(placement: .bottomBar) {
-                let picked = selectedLinks
-                let allFavorite = !picked.isEmpty && picked.allSatisfy(\.isFavorite)
-                Button { setFavorite(picked, to: !allFavorite) } label: {
-                    Label(allFavorite ? "Unfavorite" : "Favorite", systemImage: allFavorite ? "heart.slash" : "heart")
+                Picker("Order", selection: $sortAscending) {
+                    Text(sortField.orderName(ascending: false)).tag(false)
+                    Text(sortField.orderName(ascending: true)).tag(true)
                 }
-                .disabled(picked.isEmpty)
-                Spacer()
-                Button { moving = MoveRequest(links: picked) } label: { Label("Move", systemImage: "folder") }
-                    .disabled(picked.isEmpty)
-                Spacer()
-                Button(role: .destructive) { pendingDelete = picked } label: { Label("Delete", systemImage: "trash") }
-                    .disabled(picked.isEmpty)
+            } label: {
+                Label("Sort", systemImage: "arrow.up.arrow.down")
             }
-        } else if !fetched.isEmpty {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            .onChange(of: sortField) { _, field in sortAscending = field.defaultAscending }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var categoryToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if !fetched.isEmpty {
                 Button { beginSelecting(with: nil) } label: { Label("Select", systemImage: "checklist") }
+            }
+            if let category = scopeCategory {
                 Menu {
-                    Picker("Sort by", selection: $sortField) {
-                        ForEach(LinkSortField.allCases) { Text($0.name).tag($0) }
-                    }
-                    Picker("Order", selection: $sortAscending) {
-                        Text(sortField.orderName(ascending: false)).tag(false)
-                        Text(sortField.orderName(ascending: true)).tag(true)
-                    }
+                    categoryMenu(category)
                 } label: {
-                    Label("Sort", systemImage: "arrow.up.arrow.down")
+                    Label("More", systemImage: "ellipsis")
                 }
-                .onChange(of: sortField) { _, field in sortAscending = field.defaultAscending }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func categoryMenu(_ category: Category) -> some View {
+        Button { editingCategory = category } label: { Label("Edit Name and Icon", systemImage: "pencil") }
+        Button { beginSelecting(with: nil) } label: { Label("Select Links", systemImage: "checklist") }
+            .disabled(fetched.isEmpty)
+        Divider()
+        Picker("Sort by", selection: categorySort) {
+            Text("Newest first").tag(CategorySort.newest)
+            Text("Oldest first").tag(CategorySort.oldest)
+            Text("Title").tag(CategorySort.title)
+        }
+        Divider()
+        Button(role: .destructive) { categoryToDelete = category } label: { Label("Delete Category…", systemImage: "trash") }
+    }
+
+    // MARK: - Category screen
+
+    private enum CategorySort: Hashable { case newest, oldest, title }
+
+    /// The category menu offers three sorts in one list; they map onto the shared sort settings.
+    private var categorySort: Binding<CategorySort> {
+        Binding {
+            switch (sortField, sortAscending) {
+            case (.date, false): .newest
+            case (.date, true): .oldest
+            default: .title
+            }
+        } set: { choice in
+            switch choice {
+            case .newest: sortField = .date; sortAscending = false
+            case .oldest: sortField = .date; sortAscending = true
+            case .title: sortField = .title; sortAscending = true
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func categoryHeader(_ category: Category) -> some View {
+        if !(category.isDeleted || category.managedObjectContext == nil) {
+            Section {
+                HStack(spacing: 14) {
+                    CategoryIcon(category: category, size: 52)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(category.displayName)
+                            .font(.largeTitle.weight(.bold))
+                            .lineLimit(2)
+                        Text(category.linkCount == 1 ? "1 link" : "\(category.linkCount) links")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 4, trailing: 4))
+                .listRowBackground(Color.clear)
             }
         }
     }
@@ -236,7 +343,11 @@ struct LinksListView: View {
     // MARK: - Empty states
 
     private var searchPrompt: String {
-        if case .favorites = scope { "Search favorites" } else { "Search links" }
+        switch scope {
+        case .favorites: "Search favorites"
+        case .category(let category): "Search in \(category.displayName)"
+        default: "Search links"
+        }
     }
 
     @ViewBuilder

@@ -3,6 +3,8 @@ import SwiftUI
 /// One saved link in a list (canvas: Home). Thumbnail, title, "Category · site" and the time.
 struct LinkRow: View {
     @ObservedObject var link: Content
+    /// False inside a category, where every row would repeat the same name.
+    var showsCategory = true
 
     var body: some View {
         HStack(spacing: 12) {
@@ -36,7 +38,12 @@ struct LinkRow: View {
 
     @ViewBuilder
     private var subtitle: some View {
-        if let category = link.category {
+        if !showsCategory {
+            Text(link.displayDomain)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        } else if let category = link.category {
             HStack(spacing: 5) {
                 Circle().fill(category.categoryColor.color).frame(width: 8, height: 8)
                 Text(subtitleText(category.displayName))
