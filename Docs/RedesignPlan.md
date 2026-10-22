@@ -1,6 +1,6 @@
 # Link Manager — Apple-native redesign: implementation plan
 
-**Date:** 2026-10-22 · **Status:** Approved 2026-10-22 · P0, P1, P2, P3 done
+**Date:** 2026-10-22 · **Status:** Approved 2026-10-22 · P0-P7 done (P8 cleanup partly done, P9 verify pending)
 **Design source of truth:** Claude Design canvas "Link Manager App Design" — https://claude.ai/artifact/81VtRqXfNhRjqj2xB9rgQh (24 boards + Design language + Menus and actions)
 **Repo:** this folder · all work on `main` (founder decision, 2026-10-22)
 
@@ -139,3 +139,5 @@ Each phase: build both targets → run on simulator → founder can look → com
 ## 7. Next step
 
 P0 and P1 done. Until P3/P4 replace the screens, the old UI runs on the new data: category chips show the built-in categories, the Groups tab starts empty, and new links go to Unsorted. Next: P4 categories (Categories tab, category detail + menu, edit mode with reorder/delete/Suggested, delete dialog). The New/Edit category sheet and the category picker were pulled forward into P3 because Move to needs them.
+
+Status 2026-10-22: P4 categories, P5 New link + share extension (P6), P7 Welcome built and checked on the simulator against the canvas. Lottie, Kingfisher, splash, groups removed. 41 tests pass. Left: update README/SCREEN_GUIDE, model v3 (drop LinkGroup), P9 (Dark Mode, Dynamic Type, VoiceOver, real-device share test, small iPhone).

@@ -26,62 +26,28 @@ struct LinkDetailView: View {
     }
 
     private var content: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 0) {
-                    ThumbnailView(stored: link.thumbIconUrl, width: nil, height: 210, cornerRadius: 22)
-                    Text(link.displayTitle)
-                        .font(.title.weight(.bold))
-                        .padding(.top, 16)
-                    Text(metaLine)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 6)
-                }
-                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 8, trailing: 4))
-                .listRowBackground(Color.clear)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ThumbnailView(stored: link.thumbIconUrl, width: nil, height: 210, cornerRadius: 22)
+
+                Text(link.displayTitle)
+                    .font(.title.weight(.bold))
+                    .padding(.top, 16)
+                    .padding(.horizontal, 4)
+                Text(metaLine)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 6)
+                    .padding(.horizontal, 4)
+
+                detailsCard
+                    .padding(.top, 24)
             }
-
-            Section {
-                Button { isMoving = true } label: {
-                    HStack(spacing: 10) {
-                        Text("Category").foregroundStyle(.primary)
-                        Spacer()
-                        Circle().fill(link.category?.categoryColor.color ?? .gray).frame(width: 8, height: 8)
-                        Text(link.category?.displayName ?? "Unsorted").foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                if !link.note.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Note").font(.footnote).foregroundStyle(.secondary)
-                        Text(link.note)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-
-                HStack(spacing: 10) {
-                    Text(link.savedLinkUrl ?? "")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 0)
-                    Button(action: copyLink) {
-                        Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(didCopy ? "Copied" : "Copy link")
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
         }
-        .listStyle(.insetGrouped)
+        .background(Color(.systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBar()
         .toolbar {
@@ -111,6 +77,58 @@ struct LinkDetailView: View {
             Text("This can't be undone.")
         }
         .sensoryFeedback(.success, trigger: didCopy) { _, copied in copied }
+    }
+
+    private var detailsCard: some View {
+        VStack(spacing: 0) {
+            Button { isMoving = true } label: {
+                HStack(spacing: 10) {
+                    Text("Category").foregroundStyle(.primary)
+                    Spacer()
+                    Circle().fill(link.category?.categoryColor.color ?? .gray).frame(width: 8, height: 8)
+                    Text(link.category?.displayName ?? "Unsorted").foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 52)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if !link.note.isEmpty {
+                Divider().padding(.leading, 16)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Note").font(.footnote).foregroundStyle(.secondary)
+                    Text(link.note)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .accessibilityElement(children: .combine)
+            }
+
+            Divider().padding(.leading, 16)
+            HStack(spacing: 10) {
+                Text(link.savedLinkUrl ?? "")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 0)
+                Button(action: copyLink) {
+                    Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 36, height: 36)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(didCopy ? "Copied" : "Copy link")
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+        }
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private var bottomBar: some View {
@@ -153,7 +171,8 @@ struct LinkDetailView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 16)
     }
 
     private var metaLine: String {

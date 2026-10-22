@@ -11,10 +11,23 @@ struct LinkManagerApp: App {
         #endif
     }
 
+    @ViewBuilder
+    private var content: some View {
+        #if DEBUG
+        if SharePreviewHost.isRequested {
+            SharePreviewHost(context: persistenceController.container.viewContext)
+        } else {
+            RootTabView()
+        }
+        #else
+        RootTabView()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             // No splash screen: the launch screen (Info.plist) uses the same background as Home.
-            RootTabView()
+            content
                 .environment(\.managedObjectContext, persistenceController.container.viewContext)
         }
     }

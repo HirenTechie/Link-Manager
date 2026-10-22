@@ -16,6 +16,7 @@ struct RootTabView: View {
     @State private var selectedTab: AppTab = .home
     @State private var lastContentTab: AppTab = .home
     @State private var isShowingNewLink = false
+    @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -65,7 +66,10 @@ struct RootTabView: View {
             if phase == .active { Task { await viewModel.refresh() } }
         }
         .sheet(isPresented: $isShowingNewLink) {
-            AddLinkView(viewModel: viewModel)
+            NewLinkSheet()
+        }
+        .fullScreenCover(isPresented: Binding(get: { !hasSeenWelcome }, set: { if !$0 { hasSeenWelcome = true } })) {
+            WelcomeView { hasSeenWelcome = true }
         }
     }
 }

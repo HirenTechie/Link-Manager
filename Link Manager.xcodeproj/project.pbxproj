@@ -8,9 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		9A3220352F10808E00BC49E5 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9A32202B2F10808E00BC49E5 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		9AAC9ABB2F1A07870035B1E9 /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = 9AAC9ABA2F1A07870035B1E9 /* Lottie */; };
-		9AAC9AC02F1A09460035B1E9 /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = 9AAC9ABF2F1A09460035B1E9 /* Lottie */; };
-		9AB0EEDF2F2FA77F00DCAE81 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = 9AB0EEDE2F2FA77F00DCAE81 /* Kingfisher */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,22 +58,23 @@
 		9A3220492F10815700BC49E5 /* Exceptions for "Link Manager" folder in "ShareExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Components/FlowLayout.swift,
 				Data/CategoryStore.swift,
+				Data/LastUsedCategory.swift,
 				Data/LegacyStoreMigrator.swift,
 				Data/LinkSaver.swift,
 				Data/MetadataService.swift,
 				Data/Persistence.swift,
 				Data/ThumbnailStore.swift,
-				Lotties/fail.json,
-				Lotties/success.json,
 				"Model/Category+CoreDataClass.swift",
+				Model/CategoryChoice.swift,
 				Model/CategoryColor.swift,
 				"Model/Content+CoreDataClass.swift",
 				"Model/LinkGroup+CoreDataClass.swift",
 				Model/LinkManager.xcdatamodeld,
-				Shared/AnimationManager.swift,
-				Shared/LinkSelectionView.swift,
-				Shared/LottieView.swift,
+				Share/ShareCategoryChips.swift,
+				Share/ShareModel.swift,
+				Share/ShareRootView.swift,
 			);
 			target = 9A32202A2F10808E00BC49E5 /* ShareExtension */;
 		};
@@ -119,8 +117,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				9AB0EEDF2F2FA77F00DCAE81 /* Kingfisher in Frameworks */,
-				9AAC9ABB2F1A07870035B1E9 /* Lottie in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -128,7 +124,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				9AAC9AC02F1A09460035B1E9 /* Lottie in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -192,8 +187,6 @@
 			);
 			name = "Link Manager";
 			packageProductDependencies = (
-				9AAC9ABA2F1A07870035B1E9 /* Lottie */,
-				9AB0EEDE2F2FA77F00DCAE81 /* Kingfisher */,
 			);
 			productName = "Link Manager";
 			productReference = 9A3220182F10802F00BC49E5 /* Link Manager.app */;
@@ -216,7 +209,6 @@
 			);
 			name = ShareExtension;
 			packageProductDependencies = (
-				9AAC9ABF2F1A09460035B1E9 /* Lottie */,
 			);
 			productName = ShareExtension;
 			productReference = 9A32202B2F10808E00BC49E5 /* ShareExtension.appex */;
@@ -276,10 +268,6 @@
 			);
 			mainGroup = 9A32200F2F10802F00BC49E5;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (
-				9AAC9AB92F1A07870035B1E9 /* XCRemoteSwiftPackageReference "lottie-ios" */,
-				9AB0EEDD2F2FA77F00DCAE81 /* XCRemoteSwiftPackageReference "Kingfisher" */,
-			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9A3220192F10802F00BC49E5 /* Products */;
 			projectDirPath = "";
@@ -691,43 +679,6 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-		9AAC9AB92F1A07870035B1E9 /* XCRemoteSwiftPackageReference "lottie-ios" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/airbnb/lottie-ios";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 4.6.0;
-			};
-		};
-		9AB0EEDD2F2FA77F00DCAE81 /* XCRemoteSwiftPackageReference "Kingfisher" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/onevcat/Kingfisher";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 8.6.2;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		9AAC9ABA2F1A07870035B1E9 /* Lottie */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 9AAC9AB92F1A07870035B1E9 /* XCRemoteSwiftPackageReference "lottie-ios" */;
-			productName = Lottie;
-		};
-		9AAC9ABF2F1A09460035B1E9 /* Lottie */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 9AAC9AB92F1A07870035B1E9 /* XCRemoteSwiftPackageReference "lottie-ios" */;
-			productName = Lottie;
-		};
-		9AB0EEDE2F2FA77F00DCAE81 /* Kingfisher */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 9AB0EEDD2F2FA77F00DCAE81 /* XCRemoteSwiftPackageReference "Kingfisher" */;
-			productName = Kingfisher;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9A3220102F10802F00BC49E5 /* Project object */;
 }
