@@ -142,19 +142,21 @@ struct AccountAvatar: View {
     var user: AccountUser
     var size: CGFloat
 
+    @State private var photo: UIImage?
+
     var body: some View {
         initial
             .overlay {
-                if let url = user.photoURL {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        Color.clear
-                    }
+                if let photo = photo ?? user.photoURL.flatMap(AvatarPhoto.cached) {
+                    Image(uiImage: photo).resizable().scaledToFill()
                 }
             }
             .clipShape(Circle())
             .accessibilityHidden(true)
+            .task(id: user.photoURL) {
+                guard let url = user.photoURL, AvatarPhoto.cached(url) == nil else { return }
+                photo = await AvatarPhoto.load(url)
+            }
     }
 
     private var initial: some View {
@@ -163,6 +165,29 @@ struct AccountAvatar: View {
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(Color.indigo)
+    }
+}
+
+/// Your profile photo, downloaded once and kept in memory, so every tab's avatar shows it
+/// straight away instead of flashing the initial while it loads again.
+@MainActor
+enum AvatarPhoto {
+    private static var images: [URL: UIImage] = [:]
+    private static var loading: [URL: Task<UIImage?, Never>] = [:]
+
+    static func cached(_ url: URL) -> UIImage? { images[url] }
+
+    static func load(_ url: URL) async -> UIImage? {
+        if let image = images[url] { return image }
+        let task = loading[url] ?? Task {
+            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+            return UIImage(data: data)
+        }
+        loading[url] = task
+        let image = await task.value
+        loading[url] = nil
+        if let image { images[url] = image }
+        return image
     }
 }
 

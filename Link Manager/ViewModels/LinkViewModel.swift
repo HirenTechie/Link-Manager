@@ -15,6 +15,7 @@ class LinkViewModel: ObservableObject {
     private let defaults: UserDefaults
     private var isProcessing = false
     private var needsAnotherPass = false
+    private var pendingCheck: Task<Void, Never>?
     private static let pictureTriedKey = "metadata.pictureTried"
 
     init(context: NSManagedObjectContext, defaults: UserDefaults = .standard) {
@@ -59,6 +60,16 @@ class LinkViewModel: ObservableObject {
     }
 
     /// Only the picture and site name: the title and note came from the account and stay.
+    /// Waits a moment so a batch of saves (a sync bringing in links) becomes one pass.
+    func scheduleMetadataCheck() {
+        pendingCheck?.cancel()
+        pendingCheck = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            await processPendingLinks()
+        }
+    }
+
     private func updatePicture(for content: Content, url: URL) async {
         guard let metadata = try? await MetadataService.shared.fetchMetadata(for: url) else { return }
         if let imageData = metadata.imageData {
