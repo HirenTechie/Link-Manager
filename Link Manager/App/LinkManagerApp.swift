@@ -6,10 +6,13 @@ import SwiftUI
 struct LinkManagerApp: App {
     let persistenceController = PersistenceController.shared
     @State private var account: AccountSession
+    @State private var sync: SyncEngine
 
     init() {
         FirebaseAuthBackend.configure()
         _account = State(initialValue: AccountSession(backend: FirebaseAuthBackend()))
+        _sync = State(initialValue: SyncEngine(local: LocalSyncStore(context: PersistenceController.shared.container.viewContext),
+                                               remote: FirestoreSyncStore()))
         #if DEBUG
         SampleData.seedIfRequested(context: persistenceController.container.viewContext)
         #endif
@@ -33,7 +36,9 @@ struct LinkManagerApp: App {
             // No splash screen: the launch screen (Info.plist) uses the same background as Home.
             content
                 .environment(\.managedObjectContext, persistenceController.container.viewContext)
+                .syncTriggers()
                 .environment(account)
+                .environment(sync)
                 .onOpenURL { url in GIDSignIn.sharedInstance.handle(url) }
         }
     }

@@ -29,6 +29,8 @@ struct AccountView: View {
                     .listRowBackground(Color.clear)
                 }
 
+                SyncSection()
+
                 Section {
                     Button("Sign out", role: .destructive) { isConfirmingSignOut = true }
                         .frame(maxWidth: .infinity)
@@ -75,6 +77,51 @@ struct AccountView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Your links stay on this iPhone.")
+        }
+    }
+}
+
+/// Sync automatically, and the status line under it (canvas: Account, Sync group).
+private struct SyncSection: View {
+    @Environment(SyncEngine.self) private var sync
+
+    var body: some View {
+        let status = sync.status
+        Section {
+            Toggle(isOn: Binding(get: { sync.autoSync }, set: { isOn in Task { await sync.setAutoSync(isOn) } })) {
+                Label("Sync automatically", systemImage: "arrow.triangle.2.circlepath")
+            }
+        } header: {
+            Text("Sync")
+        } footer: {
+            HStack(spacing: 6) {
+                Circle().fill(color(for: status.tone)).frame(width: 8, height: 8).accessibilityHidden(true)
+                Text(status.text)
+                if let action = status.action {
+                    Button(label(for: action)) { Task { await sync.syncNow() } }
+                        .font(.footnote.weight(.semibold))
+                        .disabled(sync.isSyncing)
+                }
+                if sync.isSyncing { ProgressView().controlSize(.mini) }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func color(for tone: SyncStatus.Tone) -> Color {
+        switch tone {
+        case .good: .green
+        case .waiting: .gray
+        case .attention: .orange
+        case .problem: .red
+        }
+    }
+
+    private func label(for action: SyncStatus.Action) -> String {
+        switch action {
+        case .syncNow: "Sync now"
+        case .tryAgain: "Try again"
+        case .tryNow: "Try now"
         }
     }
 }

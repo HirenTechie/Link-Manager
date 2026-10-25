@@ -9,11 +9,17 @@ nonisolated struct SyncLink: Equatable, Sendable {
     var categoryKey: String?
     var isFavorite: Bool
     var savedAt: Date
+    /// The person's own note (`Content.subtitle`).
+    var note: String? = nil
 }
 
 nonisolated struct SyncCategory: Equatable, Sendable {
     var key: String
     var name: String
+    var symbolName: String? = nil
+    var colorName: String? = nil
+    var sortOrder: Int = 0
+    var builtInKey: String? = nil
 
     /// Built-ins match by their key even after a rename; other categories match by name.
     static func key(builtInKey: String?, name: String) -> String {
@@ -49,6 +55,7 @@ nonisolated enum SyncMerger {
             existing.savedAt = min(existing.savedAt, link.savedAt)
             existing.isFavorite = existing.isFavorite || link.isFavorite
             existing.title = existing.title ?? link.title
+            existing.note = existing.note ?? link.note
             existing.categoryKey = existing.categoryKey ?? link.categoryKey
             byURL[key] = existing
         }

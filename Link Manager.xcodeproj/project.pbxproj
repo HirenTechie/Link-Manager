@@ -10,6 +10,7 @@
 		9A3220352F10808E00BC49E5 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9A32202B2F10808E00BC49E5 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9AF1BA5E0000000000000021 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 9AF1BA5E0000000000000011 /* FirebaseAuth */; };
 		9AF1BA5E0000000000000022 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 9AF1BA5E0000000000000012 /* GoogleSignIn */; };
+		9AF1BA5E0000000000000023 /* FirestoreKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9AF1BA5E0000000000000013 /* FirestoreKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -119,6 +120,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9AF1BA5E0000000000000023 /* FirestoreKit in Frameworks */,
 				9AF1BA5E0000000000000021 /* FirebaseAuth in Frameworks */,
 				9AF1BA5E0000000000000022 /* GoogleSignIn in Frameworks */,
 			);
@@ -191,6 +193,7 @@
 			);
 			name = "Link Manager";
 			packageProductDependencies = (
+				9AF1BA5E0000000000000013 /* FirestoreKit */,
 				9AF1BA5E0000000000000011 /* FirebaseAuth */,
 				9AF1BA5E0000000000000012 /* GoogleSignIn */,
 			);
@@ -275,6 +278,7 @@
 			mainGroup = 9A32200F2F10802F00BC49E5;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				9AF1BA5E0000000000000003 /* XCLocalSwiftPackageReference "Packages/FirestoreKit" */,
 				9AF1BA5E0000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				9AF1BA5E0000000000000002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 			);
@@ -690,6 +694,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		9AF1BA5E0000000000000003 /* XCLocalSwiftPackageReference "Packages/FirestoreKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/FirestoreKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		9AF1BA5E0000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -719,6 +730,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 9AF1BA5E0000000000000002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignIn;
+		};
+		9AF1BA5E0000000000000013 /* FirestoreKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FirestoreKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
