@@ -7,6 +7,7 @@ struct LinkManagerApp: App {
     let persistenceController = PersistenceController.shared
     @State private var account: AccountSession
     @State private var sync: SyncEngine
+    @State private var lock = AppLock(authenticator: DeviceAuthenticator())
 
     init() {
         FirebaseAuthBackend.configure()
@@ -39,6 +40,8 @@ struct LinkManagerApp: App {
                 .syncTriggers()
                 .environment(account)
                 .environment(sync)
+                .environment(lock)
+                .appLock(lock)
                 .onOpenURL { url in GIDSignIn.sharedInstance.handle(url) }
         }
     }

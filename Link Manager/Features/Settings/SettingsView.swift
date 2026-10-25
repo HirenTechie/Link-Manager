@@ -1,0 +1,221 @@
+import SwiftUI
+
+/// Settings, opened from the button at the top right of Home, Categories and Favorites
+/// (canvas: Settings and account, boards 1 and 2).
+///
+/// Like the iOS Settings app, your account comes first: "Sign in" when signed out, you when
+/// signed in (opening Account). Sync follows while signed in, then General and About.
+struct SettingsView: View {
+    private enum Route: Hashable { case account, shareHelp }
+
+    @Environment(AccountSession.self) private var account
+    @Environment(AppLock.self) private var lock
+    @Environment(\.dismiss) private var dismiss
+    @State private var path: [Route] = []
+    @State private var isShowingSignIn = false
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            List {
+                accountSection
+
+                if account.user != nil { SyncSection() }
+
+                Section("General") {
+                    Toggle(isOn: Binding(get: { lock.isEnabled }, set: { isOn in Task { await lock.setEnabled(isOn) } })) {
+                        SettingsLabel("Lock with \(lock.method.name)", symbol: lock.method.symbol, color: .green)
+                    }
+                    .disabled(!lock.isAvailable)
+
+                    NavigationLink(value: Route.shareHelp) {
+                        SettingsLabel("Save from other apps", symbol: "square.and.arrow.up", color: .indigo)
+                    }
+                }
+
+                Section("About") {
+                    LabeledContent("Version", value: Self.version)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(role: .close) { dismiss() }
+                }
+            }
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .account: AccountView()
+                case .shareHelp: ShareHelpList()
+                }
+            }
+        }
+        .onChange(of: account.user) { _, user in
+            if user == nil { path = [] }
+        }
+        .sheet(isPresented: $isShowingSignIn) {
+            SignInSheet(entry: .account)
+        }
+    }
+
+    @ViewBuilder
+    private var accountSection: some View {
+        if let user = account.user {
+            Section {
+                NavigationLink(value: Route.account) {
+                    HStack(spacing: 14) {
+                        AccountAvatar(user: user, size: 60)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(user.displayName ?? "Your account")
+                                .font(.title3.weight(.semibold))
+                            Text(user.signedInText)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+            }
+        } else {
+            Section {
+                Button { isShowingSignIn = true } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "person")
+                            .font(.system(size: 26, weight: .medium))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 60, height: 60)
+                            .background(Color.accentColor.opacity(0.12), in: Circle())
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sign in")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                            Text("Back up your links and see them on all your devices.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } footer: {
+                Text("Without an account, your links are saved only on this iPhone.")
+            }
+        }
+    }
+
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = info?["CFBundleVersion"] as? String ?? "1"
+        return "\(short) (\(build))"
+    }
+}
+
+/// A row label with a small colored icon tile, like the iOS Settings app.
+struct SettingsLabel: View {
+    var title: String
+    var symbol: String
+    var color: Color
+
+    init(_ title: String, symbol: String, color: Color) {
+        self.title = title
+        self.symbol = symbol
+        self.color = color
+    }
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 29, height: 29)
+                .background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+    }
+}
+
+/// Sync automatically, and the status line under it.
+private struct SyncSection: View {
+    @Environment(SyncEngine.self) private var sync
+
+    var body: some View {
+        let status = sync.status
+        Section {
+            Toggle(isOn: Binding(get: { sync.autoSync }, set: { isOn in Task { await sync.setAutoSync(isOn) } })) {
+                SettingsLabel("Sync automatically", symbol: "arrow.triangle.2.circlepath", color: .blue)
+            }
+        } header: {
+            Text("Sync")
+        } footer: {
+            HStack(spacing: 6) {
+                Circle().fill(color(for: status.tone)).frame(width: 8, height: 8).accessibilityHidden(true)
+                Text(status.text)
+                if let action = status.action {
+                    Button(label(for: action)) { Task { await sync.syncNow() } }
+                        .font(.footnote.weight(.semibold))
+                        .disabled(sync.isSyncing)
+                }
+                if sync.isSyncing { ProgressView().controlSize(.mini) }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func color(for tone: SyncStatus.Tone) -> Color {
+        switch tone {
+        case .good: .green
+        case .waiting: .gray
+        case .attention: .orange
+        case .problem: .red
+        }
+    }
+
+    private func label(for action: SyncStatus.Action) -> String {
+        switch action {
+        case .syncNow: "Sync now"
+        case .tryAgain: "Try again"
+        case .tryNow: "Try now"
+        }
+    }
+}
+
+/// The Settings button: your initial when signed in, a person when not.
+struct SettingsToolbarItem: ToolbarContent {
+    /// Adds a gap so the button sits in its own glass, apart from the screen's other buttons.
+    var spacedFromOthers = true
+
+    var body: some ToolbarContent {
+        if spacedFromOthers { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
+        ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
+    }
+}
+
+private struct SettingsButton: View {
+    @Environment(AccountSession.self) private var account
+    @Environment(\.presentSettings) private var presentSettings
+
+    var body: some View {
+        Button(action: presentSettings) {
+            if let user = account.user {
+                AccountAvatar(user: user, size: 34)
+            } else {
+                Image(systemName: "person")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 34, height: 34)
+                    .background(Color(.systemGray5), in: Circle())
+            }
+        }
+        .accessibilityLabel(account.user.map { "Settings, signed in as \($0.displayName ?? "you")" } ?? "Settings")
+    }
+}

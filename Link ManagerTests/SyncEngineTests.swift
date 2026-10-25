@@ -268,6 +268,33 @@ struct SyncEngineTests {
         #expect(remote.links.count == 1)
     }
 
+    /// Reopening the app with Sync automatically off must not send changes; they wait for Sync now.
+    @Test func reopeningWithAutomaticSyncOffDoesNotSend() async throws {
+        let engine = makeEngine()
+        await engine.start(userID: "hiren")
+        await engine.setAutoSync(false)
+        env.makeLink("https://waiting.com")
+        try env.context.save()
+        engine.stop()
+
+        let reopened = makeEngine()
+        await reopened.start(userID: "hiren")
+
+        #expect(remote.links.isEmpty)
+        #expect(reopened.pendingChanges == 1)
+    }
+
+    @Test func firstSignInSendsEvenWithAutomaticSyncOff() async throws {
+        env.makeLink("https://a.com")
+        try env.context.save()
+        let engine = makeEngine()
+        await engine.setAutoSync(false)
+
+        await engine.start(userID: "hiren")
+
+        #expect(remote.links.count == 1)
+    }
+
     @Test func automaticSyncSettingIsRemembered() async {
         let engine = makeEngine()
         await engine.setAutoSync(false)
@@ -341,6 +368,47 @@ struct SyncEngineTests {
 
         #expect(engine.connection == .online)
         #expect(engine.status.tone == .good)
+    }
+
+    @Test func signOutKeepingLinksLeavesThemHere() async throws {
+        env.makeLink("https://a.com")
+        try env.context.save()
+        let engine = makeEngine()
+        await engine.start(userID: "hiren")
+
+        try engine.signOut(keepingLinks: true)
+
+        #expect(env.count(Content.self) == 1)
+        #expect(!engine.isRunning)
+    }
+
+    /// Removing links from this iPhone must never delete them from the account.
+    @Test func signOutRemovingLinksClearsThisIPhoneOnly() async throws {
+        env.makeLink("https://a.com")
+        try env.context.save()
+        let engine = makeEngine()
+        await engine.start(userID: "hiren")
+
+        try engine.signOut(keepingLinks: false)
+        await engine.localDidChange()
+
+        #expect(env.count(Content.self) == 0)
+        #expect(remote.links.count == 1)
+        #expect(remote.deletedLinkIDs.isEmpty)
+        #expect(env.count(Category.self) == BuiltInCategory.seededOnFirstLaunch.count)
+    }
+
+    @Test func signingInAgainAfterRemovingBringsLinksBack() async throws {
+        env.makeLink("https://a.com")
+        try env.context.save()
+        let engine = makeEngine()
+        await engine.start(userID: "hiren")
+        try engine.signOut(keepingLinks: false)
+
+        await engine.start(userID: "hiren")
+
+        #expect(env.count(Content.self) == 1)
+        #expect(remote.deletedLinkIDs.isEmpty)
     }
 
     @Test func signingOutStopsListening() async {

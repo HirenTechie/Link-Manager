@@ -6,7 +6,6 @@ enum CategoryRoute: Hashable {
     case allLinks
     case unsorted
     case category(Category)
-    case account
 }
 
 /// The Categories tab: its own navigation stack, so a category opens inside it.
@@ -21,7 +20,6 @@ struct CategoriesTab: View {
                     case .allLinks: LinksListView(scope: .all, title: "All links")
                     case .unsorted: LinksListView(scope: .unsorted, title: "Unsorted")
                     case .category(let category): LinksListView(scope: .category(category), title: category.displayName)
-                    case .account: AccountView()
                     }
                 }
         }
@@ -135,10 +133,7 @@ struct CategoriesView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Edit") { withAnimation { editMode = .active } }
                 }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { path.append(.account) } label: { AccountToolbarLabel() }
-                }
+                SettingsToolbarItem()
             }
         }
         .hidesTabBar(isEditing)

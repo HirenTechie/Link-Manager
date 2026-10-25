@@ -23,6 +23,8 @@ enum LinkScope: Equatable {
 struct LinksListView: View {
     let scope: LinkScope
     let title: String
+    /// Home and Favorites show the Settings button; lists pushed from Categories don't.
+    var showsSettings = false
 
     @FetchRequest private var fetched: FetchedResults<Content>
     @Environment(\.managedObjectContext) private var context
@@ -46,9 +48,10 @@ struct LinksListView: View {
     @State private var editingCategory: Category?
     @State private var categoryToDelete: Category?
 
-    init(scope: LinkScope, title: String) {
+    init(scope: LinkScope, title: String, showsSettings: Bool = false) {
         self.scope = scope
         self.title = title
+        self.showsSettings = showsSettings
         _fetched = FetchRequest(
             sortDescriptors: [NSSortDescriptor(keyPath: \Content.creationDate, ascending: false)],
             predicate: scope.predicate,
@@ -140,7 +143,11 @@ struct LinksListView: View {
         .searchable(text: $search, prompt: searchPrompt)
         .toolbar { if isSelecting { selectionToolbar(shown) } }
         .toolbar { if !isSelecting && scopeCategory != nil { categoryToolbar } }
-        .toolbar { if !isSelecting && scopeCategory == nil && !fetched.isEmpty { sortToolbar } }
+        .toolbar {
+            // One block, so Settings always comes last, in its own glass.
+            if !isSelecting && scopeCategory == nil && !fetched.isEmpty { sortToolbar }
+            if showsSettings && !isSelecting { SettingsToolbarItem(spacedFromOthers: !fetched.isEmpty) }
+        }
         .hidesTabBar(isSelecting)
         .navigationDestination(item: $detail) { LinkDetailView(link: $0) }
         .refreshable { await viewModel.refresh() }

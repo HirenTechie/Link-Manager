@@ -15,6 +15,9 @@ struct SignInButtons: View {
                     .foregroundStyle(.secondary)
             }
 
+            // Debug builds on a real iPhone are signed by a free Personal team, which Apple
+            // doesn't allow to use Sign in with Apple (see Link Manager-DeviceDebug.entitlements).
+            #if !NO_APPLE_SIGN_IN
             Button { signIn(.apple) } label: {
                 Label("Continue with Apple", systemImage: "apple.logo")
                     .font(.headline)
@@ -23,6 +26,8 @@ struct SignInButtons: View {
             .buttonStyle(.plain)
             .foregroundStyle(.white)
             .background(.black, in: Capsule())
+            .overlay { if account.lastMethod == .apple { LastUsedRing() } }
+            #endif
 
             Button { signIn(.google) } label: {
                 HStack(spacing: 10) {
@@ -35,6 +40,7 @@ struct SignInButtons: View {
             .foregroundStyle(Color(red: 0.12, green: 0.12, blue: 0.12))
             .background(.white, in: Capsule())
             .overlay(Capsule().strokeBorder(Color(.systemGray3)))
+            .overlay { if account.lastMethod == .google { LastUsedRing() } }
 
             if let message = account.errorMessage {
                 Text(message)
@@ -51,6 +57,16 @@ struct SignInButtons: View {
         Task {
             if await account.signIn(with: method) { onSignedIn() }
         }
+    }
+}
+
+/// A blue ring just outside the button used last time (canvas: Sign in, "Used Google before").
+private struct LastUsedRing: View {
+    var body: some View {
+        Capsule()
+            .stroke(Color.accentColor, lineWidth: 3)
+            .padding(-1.5)
+            .accessibilityHidden(true)
     }
 }
 

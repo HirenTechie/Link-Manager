@@ -73,16 +73,22 @@ final class SyncEngine {
                                           localCategories: here.categories, remoteCategories: account.categories)
             try local.apply(links: merged.links, categories: merged.categories)
 
-            // Send whatever the account doesn't have yet.
+            // Send whatever the account doesn't have yet: always on the first sign-in on this
+            // iPhone, otherwise only with Sync automatically on (off, it waits for Sync now).
             let after = local.snapshot()
-            var accountState = SyncLedger()
-            accountState.record(links: accountLinks, categories: account.categories, at: Date())
-            var missing = accountState.changes(links: after.links, categories: after.categories)
-            missing.deletedLinkIDs = []
-            missing.deletedCategoryKeys = []
-            if missing.count > 0 { try await remote.push(userID: userID, changes: missing) }
-
-            ledger.record(links: after.links, categories: after.categories, at: Date())
+            let isFirstSync = ledger.lastSynced == nil
+            if autoSync || isFirstSync {
+                var accountState = SyncLedger()
+                accountState.record(links: accountLinks, categories: account.categories, at: Date())
+                var missing = accountState.changes(links: after.links, categories: after.categories)
+                missing.deletedLinkIDs = []
+                missing.deletedCategoryKeys = []
+                if missing.count > 0 { try await remote.push(userID: userID, changes: missing) }
+                ledger.record(links: after.links, categories: after.categories, at: Date())
+            } else {
+                // What came down from the account is in step; this iPhone's own changes still wait.
+                ledger.mark(account, at: Date())
+            }
             ledger.save(for: userID, in: defaults)
             lastPushFailed = false
             connection = .online
@@ -97,7 +103,16 @@ final class SyncEngine {
         }
     }
 
-    /// Signing out keeps this iPhone's links; it just stops syncing them.
+    /// Stops syncing first, so removing links here never reaches the account.
+    func signOut(keepingLinks: Bool) throws {
+        let userID = self.userID
+        stop()
+        guard !keepingLinks else { return }
+        try local.removeAll()
+        if let userID { SyncLedger.forget(for: userID, in: defaults) }
+    }
+
+    /// Stops syncing; this iPhone's links stay as they are.
     func stop() {
         remote.stopListening()
         isRunning = false

@@ -16,6 +16,7 @@ struct RootTabView: View {
     @State private var selectedTab: AppTab = .home
     @State private var lastContentTab: AppTab = .home
     @State private var isShowingNewLink = false
+    @State private var isShowingSettings = false
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -28,7 +29,7 @@ struct RootTabView: View {
         TabView(selection: $selectedTab) {
             Tab("Home", systemImage: "link", value: AppTab.home) {
                 NavigationStack {
-                    LinksListView(scope: .all, title: "Links")
+                    LinksListView(scope: .all, title: "Links", showsSettings: true)
                         .toolbarVisibility(tabBar.isHidden ? .hidden : .visible, for: .tabBar)
                 }
             }
@@ -40,7 +41,7 @@ struct RootTabView: View {
 
             Tab("Favorites", systemImage: "heart", value: AppTab.favorites) {
                 NavigationStack {
-                    LinksListView(scope: .favorites, title: "Favorites")
+                    LinksListView(scope: .favorites, title: "Favorites", showsSettings: true)
                         .toolbarVisibility(tabBar.isHidden ? .hidden : .visible, for: .tabBar)
                 }
             }
@@ -52,6 +53,7 @@ struct RootTabView: View {
         .environmentObject(viewModel)
         .environmentObject(tabBar)
         .environment(\.presentNewLink) { isShowingNewLink = true }
+        .environment(\.presentSettings) { isShowingSettings = true }
         .onChange(of: selectedTab) { _, newTab in
             if newTab == .newLink {
                 selectedTab = lastContentTab
@@ -66,7 +68,13 @@ struct RootTabView: View {
             if phase == .active { Task { await viewModel.refresh() } }
         }
         .sheet(isPresented: $isShowingNewLink) {
+            // The sheet sits outside the `.environmentObject` calls above, so pass them on.
             NewLinkSheet()
+                .environmentObject(viewModel)
+                .environmentObject(tabBar)
+        }
+        .sheet(isPresented: $isShowingSettings) {
+            SettingsView()
         }
         .fullScreenCover(isPresented: Binding(get: { !hasSeenWelcome }, set: { if !$0 { hasSeenWelcome = true } })) {
             OnboardingFlow { hasSeenWelcome = true }

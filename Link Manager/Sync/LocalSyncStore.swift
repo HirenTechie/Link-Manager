@@ -90,6 +90,18 @@ final class LocalSyncStore {
         if context.hasChanges { try context.save() }
     }
 
+    /// Signing out with "Remove from this iPhone": no links, and the starting categories back.
+    func removeAll() throws {
+        for content in (try? context.fetch(Content.fetchRequest())) ?? [] { context.delete(content) }
+        for group in (try? context.fetch(LinkGroup.fetchRequest())) ?? [] { context.delete(group) }
+        for category in fetchCategories() { context.delete(category) }
+        let categories = CategoryStore(context: context)
+        for item in BuiltInCategory.seededOnFirstLaunch {
+            categories.makeCategory(name: item.name, symbol: item.symbol, color: item.color, builtInKey: item.key)
+        }
+        try context.save()
+    }
+
     private func fetchCategories() -> [Category] {
         let request = Category.fetchRequest()
         request.sortDescriptors = [NSSortDescriptor(keyPath: \Category.sortOrder, ascending: true)]

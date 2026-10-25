@@ -65,6 +65,10 @@ nonisolated struct SyncLedger: Codable, Equatable, Sendable {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key(userID)) }
     }
 
+    static func forget(for userID: String, in defaults: UserDefaults) {
+        defaults.removeObject(forKey: key(userID))
+    }
+
     private static func key(_ userID: String) -> String { "sync.ledger.\(userID)" }
 
     // MARK: Fingerprints

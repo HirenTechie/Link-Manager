@@ -70,7 +70,7 @@ struct OnboardingSignInView: View {
                 Button("Not now", action: onDone)
                     .font(.headline)
                     .frame(minHeight: 44)
-                Text("One account for backup, your devices and shared folders. You can also sign in later from your account.")
+                Text("One account for backup, your devices and shared folders. You can also sign in later in Settings.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

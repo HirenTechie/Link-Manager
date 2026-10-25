@@ -86,6 +86,21 @@ struct WelcomeView: View {
 struct ShareHelpSheet: View {
     @Environment(\.dismiss) private var dismiss
 
+    var body: some View {
+        NavigationStack {
+            ShareHelpList()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", role: .confirm) { dismiss() }
+                    }
+                }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// The steps themselves; also pushed from Settings › Save from other apps.
+struct ShareHelpList: View {
     private let steps = [
         "Open a link in Safari, Instagram, YouTube, or any app with a Share button.",
         "Tap Share, then choose Link Manager in the row of apps.",
@@ -95,33 +110,25 @@ struct ShareHelpSheet: View {
     ]
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                        HStack(alignment: .top, spacing: 14) {
-                            Text("\(index + 1)")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 26, height: 26)
-                                .background(Color.accentColor, in: Circle())
-                                .accessibilityHidden(true)
-                            Text(step)
-                        }
-                        .padding(.vertical, 4)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("Step \(index + 1). \(step)")
+        List {
+            Section {
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    HStack(alignment: .top, spacing: 14) {
+                        Text("\(index + 1)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 26, height: 26)
+                            .background(Color.accentColor, in: Circle())
+                            .accessibilityHidden(true)
+                        Text(step)
                     }
-                }
-            }
-            .navigationTitle("Save from other apps")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", role: .confirm) { dismiss() }
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Step \(index + 1). \(step)")
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .navigationTitle("Save from other apps")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -63,8 +63,11 @@ final class AccountSession {
     }
 
     /// "Last time you used Apple", so a returning person picks the same account.
-    var lastMethodHint: String? {
-        SignInRouter.lastMethodHint(defaults.string(forKey: Self.lastMethodKey).flatMap(SignInMethod.init))
+    var lastMethodHint: String? { SignInRouter.lastMethodHint(lastMethod) }
+
+    /// The button the sign-in sheet rings, so a returning person picks the same account.
+    var lastMethod: SignInMethod? {
+        defaults.string(forKey: Self.lastMethodKey).flatMap(SignInMethod.init)
     }
 
     /// The account that last used this iPhone; used to spot someone else's links after sign-in.

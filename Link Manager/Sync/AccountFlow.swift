@@ -11,7 +11,7 @@ nonisolated enum SignOutDecision {
         case warnUnsynced(pendingChanges: Int, canSync: Bool)
     }
 
-    enum Choice: Equatable, Sendable {
+    enum Choice: Hashable, Sendable {
         case syncThenSignOut, signOutAnyway, keepLinks, removeLinks
     }
 

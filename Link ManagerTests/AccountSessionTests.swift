@@ -56,6 +56,7 @@ struct AccountSessionTests {
         #expect(session.user == hiren)
         #expect(session.errorMessage == nil)
         #expect(makeSession().lastMethodHint == "Last time you used Apple")
+        #expect(makeSession().lastMethod == .apple)
     }
 
     @Test func cancellingShowsNoMessage() async {
