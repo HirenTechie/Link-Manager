@@ -17,6 +17,7 @@ struct RootTabView: View {
     @State private var lastContentTab: AppTab = .home
     @State private var isShowingNewLink = false
     @State private var isShowingSettings = false
+    @State private var pendingMetadata: Task<Void, Never>?
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -63,6 +64,15 @@ struct RootTabView: View {
             }
         }
         .task { await viewModel.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSManagedObjectContextDidSave)) { _ in
+            // Links that just arrived from another device need their pictures fetched here.
+            pendingMetadata?.cancel()
+            pendingMetadata = Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                await viewModel.processPendingLinks()
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Pick up links saved by the Share Extension while the app was in the background.
             if phase == .active { Task { await viewModel.refresh() } }

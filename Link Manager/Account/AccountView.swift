@@ -18,37 +18,48 @@ struct AccountView: View {
         List {
             if let user = account.user {
                 Section {
-                    VStack(spacing: 4) {
-                        AccountAvatar(user: user, size: 88)
-                        Text(user.displayName ?? "Your account")
-                            .font(.title2.weight(.bold))
-                            .padding(.top, 8)
-                        Text(user.signedInText)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    VStack(spacing: 0) {
+                        AccountAvatar(user: user, size: 96)
+                        Text(user.displayName ?? "Your Account")
+                            .font(.system(size: 26, weight: .bold))
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 14)
+                        if let email = user.emailText {
+                            Text(email)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 3)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                 }
 
                 Section {
-                    LabeledContent("Name", value: user.displayName ?? "Not set")
-                    LabeledContent("Signed in with", value: user.method == .apple ? "Apple" : "Google")
+                    LabeledContent {
+                        Text(user.methodName)
+                    } label: {
+                        Label {
+                            Text("Sign-In")
+                        } icon: {
+                            SignInMethodIcon(method: user.method)
+                        }
+                    }
                 } footer: {
-                    Text("People in your shared folders see only this name, never your email.")
+                    Text("People in your shared folders see only your name, never your email.")
                 }
 
                 Section {
                     Button(role: .destructive, action: beginSignOut) {
                         HStack {
                             Spacer()
-                            if isSyncingBeforeSignOut { ProgressView() } else { Text("Sign out") }
+                            if isSyncingBeforeSignOut { ProgressView() } else { Text("Sign Out") }
                             Spacer()
                         }
                     }
                     .disabled(isSyncingBeforeSignOut)
                 } footer: {
-                    Text("Your links are saved in your account. When you sign out, you choose whether this iPhone keeps a copy.")
+                    Text("Your links stay in your account. You choose whether this iPhone keeps a copy.")
                 }
             }
         }
@@ -126,17 +137,56 @@ struct AccountView: View {
     }
 }
 
-/// Your initial in a circle; the same everywhere the account appears.
+/// Your Google photo, or your initial in a circle; the same everywhere the account appears.
 struct AccountAvatar: View {
     var user: AccountUser
     var size: CGFloat
 
     var body: some View {
+        initial
+            .overlay {
+                if let url = user.photoURL {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Color.clear
+                    }
+                }
+            }
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+    }
+
+    private var initial: some View {
         Text(user.initial)
             .font(.system(size: size * 0.42, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(Color.indigo, in: Circle())
-            .accessibilityHidden(true)
+            .background(Color.indigo)
+    }
+}
+
+/// The small logo tile on the Sign-In row: Google's colors on white, or Apple's on black.
+private struct SignInMethodIcon: View {
+    var method: SignInMethod
+
+    var body: some View {
+        Group {
+            if method == .google {
+                Image("GoogleLogo")
+                    .resizable()
+                    .frame(width: 17, height: 17)
+                    .frame(width: 29, height: 29)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color(.systemGray4), lineWidth: 0.5))
+            } else {
+                Image(systemName: "apple.logo")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 29, height: 29)
+                    .background(.black, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

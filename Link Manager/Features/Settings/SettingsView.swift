@@ -28,7 +28,7 @@ struct SettingsView: View {
                     .disabled(!lock.isAvailable)
 
                     NavigationLink(value: Route.shareHelp) {
-                        SettingsLabel("Save from other apps", symbol: "square.and.arrow.up", color: .indigo)
+                        SettingsLabel("Save from Other Apps", symbol: "square.and.arrow.up", color: .indigo)
                     }
                 }
 
@@ -67,11 +67,15 @@ struct SettingsView: View {
                     HStack(spacing: 14) {
                         AccountAvatar(user: user, size: 60)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(user.displayName ?? "Your account")
+                            Text(user.displayName ?? "Your Account")
                                 .font(.title3.weight(.semibold))
-                            Text(user.signedInText)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                            if let email = user.emailText {
+                                Text(email)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
                         }
                     }
                     .padding(.vertical, 6)
@@ -88,7 +92,7 @@ struct SettingsView: View {
                             .background(Color.accentColor.opacity(0.12), in: Circle())
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Sign in")
+                            Text("Sign In")
                                 .font(.title3.weight(.semibold))
                                 .foregroundStyle(Color.accentColor)
                             Text("Back up your links and see them on all your devices.")
@@ -152,7 +156,7 @@ private struct SyncSection: View {
         let status = sync.status
         Section {
             Toggle(isOn: Binding(get: { sync.autoSync }, set: { isOn in Task { await sync.setAutoSync(isOn) } })) {
-                SettingsLabel("Sync automatically", symbol: "arrow.triangle.2.circlepath", color: .blue)
+                SettingsLabel("Sync Automatically", symbol: "arrow.triangle.2.circlepath", color: .blue)
             }
         } header: {
             Text("Sync")
@@ -182,9 +186,9 @@ private struct SyncSection: View {
 
     private func label(for action: SyncStatus.Action) -> String {
         switch action {
-        case .syncNow: "Sync now"
-        case .tryAgain: "Try again"
-        case .tryNow: "Try now"
+        case .syncNow: "Sync Now"
+        case .tryAgain: "Try Again"
+        case .tryNow: "Try Now"
         }
     }
 }
@@ -197,6 +201,8 @@ struct SettingsToolbarItem: ToolbarContent {
     var body: some ToolbarContent {
         if spacedFromOthers { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
         ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
+            // The toolbar's own glass is a capsule; the button draws a round one instead.
+            .sharedBackgroundVisibility(.hidden)
     }
 }
 
@@ -206,16 +212,22 @@ private struct SettingsButton: View {
 
     var body: some View {
         Button(action: presentSettings) {
-            if let user = account.user {
-                AccountAvatar(user: user, size: 34)
-            } else {
-                Image(systemName: "person")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 34, height: 34)
-                    .background(Color(.systemGray5), in: Circle())
+            Group {
+                if let user = account.user {
+                    AccountAvatar(user: user, size: 34)
+                } else {
+                    Image(systemName: "person")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 34, height: 34)
+                        .background(Color(.systemGray5), in: Circle())
+                }
             }
+            .frame(width: 44, height: 44)
+            .glassEffect(.regular.interactive(), in: Circle())
+            .contentShape(Circle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(account.user.map { "Settings, signed in as \($0.displayName ?? "you")" } ?? "Settings")
     }
 }

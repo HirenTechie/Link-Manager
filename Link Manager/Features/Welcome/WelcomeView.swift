@@ -128,7 +128,7 @@ struct ShareHelpList: View {
                 }
             }
         }
-        .navigationTitle("Save from other apps")
+        .navigationTitle("Save from Other Apps")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

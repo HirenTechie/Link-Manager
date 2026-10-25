@@ -64,6 +64,9 @@ final class LocalSyncStore {
             let content = byID[incoming.id] ?? byAddress[URLKey.make(incoming.url)] ?? Content(context: context)
             content.id = incoming.id
             content.savedLinkUrl = incoming.url
+            if content.domainName == nil {
+                content.domainName = URL(string: incoming.url).flatMap(MetadataService.displayDomain(for:))
+            }
             content.title = incoming.title
             content.subtitle = incoming.note
             content.creationDate = incoming.savedAt

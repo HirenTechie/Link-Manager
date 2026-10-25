@@ -140,4 +140,10 @@ struct AccountSessionTests {
         #expect(AccountUser(id: "x", displayName: "hiren", method: .apple).initial == "H")
         #expect(AccountUser(id: "x", displayName: nil, method: .apple).initial == "?")
     }
+
+    @Test func emailShowsUnderTheName() {
+        #expect(AccountUser(id: "x", method: .google, email: "hiren@gmail.com").emailText == "hiren@gmail.com")
+        #expect(AccountUser(id: "x", method: .apple, email: "abc123@privaterelay.appleid.com").emailText == "Hidden by Apple")
+        #expect(AccountUser(id: "x", method: .apple).emailText == nil)
+    }
 }

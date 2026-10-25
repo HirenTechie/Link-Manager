@@ -6,6 +6,18 @@ nonisolated struct AccountUser: Equatable, Sendable {
     var id: String
     var displayName: String?
     var method: SignInMethod
+    var email: String? = nil
+    /// The Google profile photo; Apple doesn't share one.
+    var photoURL: URL? = nil
+
+    /// Shown under your name, like the Apple Account row in iOS Settings. Apple's
+    /// "Hide My Email" addresses are relays, so say so instead of showing one.
+    var emailText: String? {
+        guard let email, !email.isEmpty else { return nil }
+        return email.hasSuffix("@privaterelay.appleid.com") ? "Hidden by Apple" : email
+    }
+
+    var methodName: String { method == .apple ? "Apple" : "Google" }
 
     var signedInText: String {
         method == .apple ? "Signed in with Apple" : "Signed in with Google"

@@ -12,8 +12,14 @@ class LinkViewModel: ObservableObject {
 
     @Published var categories: [Category] = []
 
-    init(context: NSManagedObjectContext) {
+    private let defaults: UserDefaults
+    private var isProcessing = false
+    private var needsAnotherPass = false
+    private static let pictureTriedKey = "metadata.pictureTried"
+
+    init(context: NSManagedObjectContext, defaults: UserDefaults = .standard) {
         self.context = context
+        self.defaults = defaults
         fetchCategories()
         Task { await processPendingLinks() }
     }
@@ -29,21 +35,47 @@ class LinkViewModel: ObservableObject {
         categories = CategoryStore(context: context).orderedCategories()
     }
 
+    /// Fills in what links are missing: everything for a link without a title (just shared),
+    /// only the picture and site name for a link that came from another device. The picture
+    /// is a file on each iPhone, so it never syncs; each device fetches its own.
     func processPendingLinks() async {
-        let request = Content.fetchRequest()
-        // Links that have no title are considered pending/incomplete (from Share Extension)
-        request.predicate = NSPredicate(format: "title == nil")
-
-        do {
-            let pendingLinks = try context.fetch(request)
-            for link in pendingLinks {
-                if let urlString = link.savedLinkUrl, let url = URL(string: urlString) {
-                    await updateMetadata(for: link, url: url)
-                }
+        guard !isProcessing else { needsAnotherPass = true; return }
+        isProcessing = true
+        defer { isProcessing = false }
+        repeat {
+            needsAnotherPass = false
+            let work = MetadataBackfill.pending(in: context, tried: pictureTried)
+            for link in work.untitled {
+                guard let url = link.savedLinkUrl.flatMap(URL.init(string:)) else { continue }
+                markPictureTried(link)
+                await updateMetadata(for: link, url: url)
             }
-        } catch {
-            print("Error fetching pending links: \(error)")
+            for link in work.withoutPicture {
+                guard let url = link.savedLinkUrl.flatMap(URL.init(string:)) else { continue }
+                markPictureTried(link)
+                await updatePicture(for: link, url: url)
+            }
+        } while needsAnotherPass
+    }
+
+    /// Only the picture and site name: the title and note came from the account and stay.
+    private func updatePicture(for content: Content, url: URL) async {
+        guard let metadata = try? await MetadataService.shared.fetchMetadata(for: url) else { return }
+        if let imageData = metadata.imageData {
+            let id = content.id?.uuidString ?? UUID().uuidString
+            content.thumbIconUrl = ThumbnailStore.save(imageData, name: "thumb_\(id)_\(Int(Date().timeIntervalSince1970))")
         }
+        if let domain = MetadataService.displayDomain(for: metadata.url) { content.domainName = domain }
+        if context.hasChanges { saveContext() }
+    }
+
+    private var pictureTried: Set<String> {
+        Set(defaults.stringArray(forKey: Self.pictureTriedKey) ?? [])
+    }
+
+    private func markPictureTried(_ link: Content) {
+        guard let id = link.id?.uuidString else { return }
+        defaults.set(Array(pictureTried.union([id])), forKey: Self.pictureTriedKey)
     }
 
     func updateMetadata(for content: Content, url: URL) async {
@@ -126,5 +158,27 @@ class LinkViewModel: ObservableObject {
 
     private func saveContext() {
         PersistenceController.shared.save(context: context)
+    }
+}
+
+/// Which links still need their page details.
+@MainActor
+enum MetadataBackfill {
+    struct Work {
+        /// Just shared: no title yet, so fetch everything.
+        var untitled: [Content]
+        /// From another device: has its title, but this iPhone has no picture for it yet.
+        var withoutPicture: [Content]
+    }
+
+    /// - Parameter tried: links already asked for a picture; some sites have none.
+    static func pending(in context: NSManagedObjectContext, tried: Set<String>) -> Work {
+        let request = Content.fetchRequest()
+        request.predicate = NSPredicate(format: "title == nil OR thumbIconUrl == nil")
+        let links = (try? context.fetch(request)) ?? []
+        return Work(
+            untitled: links.filter { $0.title == nil },
+            withoutPicture: links.filter { $0.title != nil && !tried.contains($0.id?.uuidString ?? "") }
+        )
     }
 }

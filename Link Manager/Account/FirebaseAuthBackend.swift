@@ -92,7 +92,8 @@ final class FirebaseAuthBackend: AuthBackend {
 
     private static func accountUser(from user: User) -> AccountUser {
         let isGoogle = user.providerData.contains { $0.providerID == GoogleAuthProviderID }
-        return AccountUser(id: user.uid, displayName: user.displayName, method: isGoogle ? .google : .apple)
+        return AccountUser(id: user.uid, displayName: user.displayName, method: isGoogle ? .google : .apple,
+                           email: user.email, photoURL: user.photoURL)
     }
 
     private static let log = Logger(subsystem: "com.hiren.LinkManager", category: "SignIn")
