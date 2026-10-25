@@ -1,0 +1,114 @@
+rules_version = '2';
+
+// Link Manager security rules. The app only hides what someone can't use; these rules are
+// what actually stop it. Every rule here has a test in tests/rules.test.js.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // ---------------------------------------------------------------------------------
+    // Personal data: links, categories and groups that sync between your own devices.
+    // Only you, ever.
+    // ---------------------------------------------------------------------------------
+    match /users/{uid}/{document=**} {
+      allow read, write: if isMe(uid);
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Shared folders. Roles live on the folder itself so one lookup answers every check.
+    // Roles, members, invites and join requests change only through Cloud Functions.
+    // ---------------------------------------------------------------------------------
+    function folderData(fid) {
+      return get(/databases/$(database)/documents/sharedFolders/$(fid)).data;
+    }
+    function roleIn(fid) { return folderData(fid).roles[request.auth.uid]; }
+    function isMember(fid) { return signedIn() && request.auth.uid in folderData(fid).roles; }
+    function isModerator(fid) { return isMember(fid) && roleIn(fid) in ['owner', 'admin']; }
+    function canAdd(fid) { return isMember(fid) && roleIn(fid) in ['owner', 'admin', 'contributor']; }
+
+    function isWebLink(url) {
+      return url is string && url.size() <= 2048 && url.matches('^https?://[^\\s]+$');
+    }
+    function isTitle(title) { return title is string && title.size() <= 300; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function smallQuery() { return request.query.limit != null && request.query.limit <= 100; }
+
+    match /sharedFolders/{fid} {
+      allow get: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow list: if signedIn() && request.auth.uid in resource.data.memberIds && smallQuery();
+
+      // You can create a folder that only you are in, as its owner.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+             'name', 'symbolName', 'colorName', 'ownerId', 'requiresApproval', 'approvesNewPeople',
+             'roles', 'memberIds', 'linkCount', 'createdAt', 'updatedAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.roles == { (request.auth.uid): 'owner' }
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.linkCount == 0
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60;
+
+      // Only the owner changes settings; nobody touches roles, members or the owner here.
+      allow update: if isMe(resource.data.ownerId)
+        && changed().hasOnly(['name', 'symbolName', 'colorName', 'requiresApproval', 'approvesNewPeople', 'updatedAt']);
+
+      allow delete: if false;
+
+      // A link stores five fields: savedLinkUrl, title, addedById, status, createdAt.
+      match /links/{lid} {
+        function canSee(link) {
+          return link.status == 'approved'
+            || link.addedById == request.auth.uid
+            || (link.status == 'pending' && isModerator(fid));
+        }
+
+        allow get: if isMember(fid) && canSee(resource.data);
+        allow list: if isMember(fid) && canSee(resource.data) && smallQuery();
+
+        allow create: if canAdd(fid)
+          && request.resource.data.keys().hasOnly(['savedLinkUrl', 'title', 'addedById', 'status', 'createdAt'])
+          && request.resource.data.keys().hasAll(['savedLinkUrl', 'addedById', 'status', 'createdAt'])
+          && request.resource.data.addedById == request.auth.uid
+          && isWebLink(request.resource.data.savedLinkUrl)
+          && (!('title' in request.resource.data) || isTitle(request.resource.data.title))
+          && request.resource.data.createdAt == request.time
+          && (request.resource.data.status == 'pending'
+              || (request.resource.data.status == 'approved'
+                  && (isModerator(fid) || folderData(fid).requiresApproval == false)));
+
+        // Moderators approve or reject pending links and can fix titles. Authors can rename
+        // their own links. Nobody ever changes the web address.
+        allow update: if
+          (isModerator(fid)
+            && changed().hasOnly(['status', 'title'])
+            && (request.resource.data.status == resource.data.status
+                || (resource.data.status == 'pending' && request.resource.data.status in ['approved', 'rejected']))
+            && (!('title' in request.resource.data) || isTitle(request.resource.data.title)))
+          || (canAdd(fid)
+            && resource.data.addedById == request.auth.uid
+            && changed().hasOnly(['title'])
+            && isTitle(request.resource.data.title));
+
+        allow delete: if isModerator(fid) || (canAdd(fid) && resource.data.addedById == request.auth.uid);
+      }
+
+      match /members/{uid} {
+        allow read: if isMember(fid);
+        allow write: if false;
+      }
+
+      match /joinRequests/{uid} {
+        allow read: if isModerator(fid) || isMe(uid);
+        allow write: if false;
+      }
+    }
+
+    // Invites are read and used only by Cloud Functions.
+    match /invites/{code} {
+      allow read, write: if false;
+    }
+  }
+}
