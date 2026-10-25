@@ -53,14 +53,42 @@ final class SyncEngine {
 
     // MARK: - Signing in and out
 
-    /// First sync after sign-in: bring both sides together, then keep listening.
+    /// Set while this iPhone holds another account's links and is waiting for the person to
+    /// choose (canvas: Links from another account). Nothing syncs until they do.
+    private(set) var otherAccountLinkCount: Int?
+
+    /// The account this iPhone's links came from, so another account's sign-in can ask first.
+    private static let localOwnerKey = "sync.localOwner"
+
+    /// First sync after sign-in: bring both sides together, then keep listening. If this
+    /// iPhone's links belong to another account, ask before anything is sent.
     func start(userID: String) async {
         guard self.userID != userID else { return }
         stop()
         self.userID = userID
         ledger = SyncLedger.load(for: userID, from: defaults)
-        isRunning = true
 
+        let owner = defaults.string(forKey: Self.localOwnerKey)
+        let count = local.snapshot().links.count
+        if let owner, owner != userID, count > 0 {
+            otherAccountLinkCount = count
+            return
+        }
+        await firstSync(userID: userID)
+    }
+
+    /// The answer to "This iPhone has links from another account".
+    func resolveOtherAccountLinks(addToAccount: Bool) async {
+        guard let userID, otherAccountLinkCount != nil else { return }
+        otherAccountLinkCount = nil
+        if !addToAccount {
+            do { try local.removeAll() } catch { lastPushFailed = true }
+        }
+        await firstSync(userID: userID)
+    }
+
+    private func firstSync(userID: String) async {
+        isRunning = true
         isSyncing = true
         do {
             let account = try await remote.fetchAll(userID: userID)
@@ -90,6 +118,7 @@ final class SyncEngine {
                 ledger.mark(account, at: Date())
             }
             ledger.save(for: userID, in: defaults)
+            defaults.set(userID, forKey: Self.localOwnerKey)
             lastPushFailed = false
             connection = .online
         } catch {
@@ -109,6 +138,7 @@ final class SyncEngine {
         stop()
         guard !keepingLinks else { return }
         try local.removeAll()
+        defaults.removeObject(forKey: Self.localOwnerKey)
         if let userID { SyncLedger.forget(for: userID, in: defaults) }
     }
 
@@ -117,6 +147,7 @@ final class SyncEngine {
         remote.stopListening()
         isRunning = false
         userID = nil
+        otherAccountLinkCount = nil
         pendingChanges = 0
         lastPushFailed = false
         triedWhileOffline = false

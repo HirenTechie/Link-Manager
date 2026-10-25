@@ -71,17 +71,3 @@ nonisolated enum SyncMerger {
     }
 }
 
-/// Compares web addresses the way people do: case-insensitive host, no trailing slash, no #fragment.
-nonisolated enum URLKey {
-    static func make(_ string: String) -> String {
-        guard var parts = URLComponents(string: string.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            return string
-        }
-        parts.scheme = parts.scheme?.lowercased()
-        parts.host = parts.host?.lowercased()
-        parts.fragment = nil
-        while parts.path.count > 1, parts.path.hasSuffix("/") { parts.path.removeLast() }
-        if parts.path == "/" { parts.path = "" }
-        return parts.string ?? string
-    }
-}

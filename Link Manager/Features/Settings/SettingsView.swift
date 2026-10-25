@@ -57,6 +57,8 @@ struct SettingsView: View {
         .sheet(isPresented: $isShowingSignIn) {
             SignInSheet(entry: .account)
         }
+        // You usually sign in from here, so ask here while Settings is open.
+        .otherAccountLinksPrompt()
     }
 
     @ViewBuilder

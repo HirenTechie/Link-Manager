@@ -167,6 +167,8 @@ struct LinksListView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // In select mode the tap belongs to the list, which ticks the row; the button would eat it.
+        .allowsHitTesting(!isSelecting)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button {
                 setFavorite([link], to: !link.isFavorite)

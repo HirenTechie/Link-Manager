@@ -215,8 +215,9 @@ struct NewLinkSheet: View {
             let saved = try LinkSaver(context: context).save(urls: chosen, category: category, note: note, favorite: isFavorite)
             LastUsedCategory.save(category)
             if saved.count == 1, let link = saved.first, case .ready(let title, let data, let resolved) = preview {
-                // The preview already fetched everything; don't fetch it again.
-                link.title = title
+                // The preview already fetched everything; don't fetch it again. A link saved
+                // before keeps the title it has (you may have renamed it).
+                if link.title == nil { link.title = title }
                 link.domainName = MetadataService.displayDomain(for: resolved) ?? link.domainName
                 if let data {
                     let stamp = Int(Date().timeIntervalSince1970)

@@ -65,6 +65,7 @@ struct RootTabView: View {
         .sheet(isPresented: $router.isShowingSettings) {
             SettingsView()
         }
+        .otherAccountLinksPrompt()
         .fullScreenCover(isPresented: Binding(get: { !hasSeenWelcome }, set: { if !$0 { hasSeenWelcome = true } })) {
             OnboardingFlow { hasSeenWelcome = true }
         }

@@ -16,7 +16,8 @@ class LinkViewModel: ObservableObject {
     private var isProcessing = false
     private var needsAnotherPass = false
     private var pendingCheck: Task<Void, Never>?
-    private static let pictureTriedKey = "metadata.pictureTried"
+    // v2: v1 also marked links whose fetch failed, so those never got a picture.
+    private static let pictureTriedKey = "metadata.pictureTried.v2"
 
     init(context: NSManagedObjectContext, defaults: UserDefaults = .standard) {
         self.context = context
@@ -49,18 +50,17 @@ class LinkViewModel: ObservableObject {
             let work = MetadataBackfill.pending(in: context, tried: pictureTried)
             for link in work.untitled {
                 guard let url = link.savedLinkUrl.flatMap(URL.init(string:)) else { continue }
-                markPictureTried(link)
                 await updateMetadata(for: link, url: url)
+                if link.title != nil { markPictureTried(link) }
             }
             for link in work.withoutPicture {
                 guard let url = link.savedLinkUrl.flatMap(URL.init(string:)) else { continue }
-                markPictureTried(link)
-                await updatePicture(for: link, url: url)
+                // Only once the site answered: a dropped connection tries again later.
+                if await updatePicture(for: link, url: url) { markPictureTried(link) }
             }
         } while needsAnotherPass
     }
 
-    /// Only the picture and site name: the title and note came from the account and stay.
     /// Waits a moment so a batch of saves (a sync bringing in links) becomes one pass.
     func scheduleMetadataCheck() {
         pendingCheck?.cancel()
@@ -71,14 +71,17 @@ class LinkViewModel: ObservableObject {
         }
     }
 
-    private func updatePicture(for content: Content, url: URL) async {
-        guard let metadata = try? await MetadataService.shared.fetchMetadata(for: url) else { return }
+    /// Only the picture and site name: the title and note came from the account and stay.
+    /// Returns false when the site couldn't be reached.
+    private func updatePicture(for content: Content, url: URL) async -> Bool {
+        guard let metadata = try? await MetadataService.shared.fetchMetadata(for: url) else { return false }
         if let imageData = metadata.imageData {
             let id = content.id?.uuidString ?? UUID().uuidString
             content.thumbIconUrl = ThumbnailStore.save(imageData, name: "thumb_\(id)_\(Int(Date().timeIntervalSince1970))")
         }
         if let domain = MetadataService.displayDomain(for: metadata.url) { content.domainName = domain }
         if context.hasChanges { saveContext() }
+        return true
     }
 
     private var pictureTried: Set<String> {
