@@ -127,11 +127,11 @@ struct CategoriesView: View {
                     Button { editorMode = EditorRequest(mode: .create) } label: { Label("New", systemImage: "plus") }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done", role: .confirm) { withAnimation { editMode = .inactive } }
+                    Button("Done", role: .confirm) { withAnimation(.smooth(duration: 0.35)) { editMode = .inactive } }
                 }
             } else {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Edit") { withAnimation { editMode = .active } }
+                    Button("Edit") { withAnimation(.smooth(duration: 0.35)) { editMode = .active } }
                 }
                 SettingsToolbarItem()
             }

@@ -29,7 +29,8 @@ class LinkViewModel: ObservableObject {
         // Force refresh of all objects to pick up changes from Share Extension (separate process)
         context.refreshAllObjects()
         fetchCategories()
-        await processPendingLinks()
+        // Page details come from websites; fetch them without holding up the caller.
+        scheduleMetadataCheck()
     }
 
     func fetchCategories() {

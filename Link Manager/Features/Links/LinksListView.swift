@@ -32,6 +32,7 @@ struct LinksListView: View {
     @Environment(\.presentNewLink) private var presentNewLink
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var viewModel: LinkViewModel
+    @Environment(SyncEngine.self) private var sync
 
     @AppStorage("linksSortField") private var sortField: LinkSortField = .date
     @AppStorage("linksSortAscending") private var sortAscending = false
@@ -96,14 +97,14 @@ struct LinksListView: View {
                 CategoryEditorSheet(mode: .edit(category))
             }
             .deleteCategoryDialog($categoryToDelete, context: context) { dismiss() }
-            .confirmationDialog(
+            .alert(
                 pendingDelete.count == 1 ? "Delete this link?" : "Delete \(pendingDelete.count) links?",
-                isPresented: Binding(get: { !pendingDelete.isEmpty }, set: { if !$0 { pendingDelete = [] } }),
-                titleVisibility: .visible
+                isPresented: Binding(get: { !pendingDelete.isEmpty }, set: { if !$0 { pendingDelete = [] } })
             ) {
                 Button(pendingDelete.count == 1 ? "Delete Link" : "Delete Links", role: .destructive) {
                     delete(pendingDelete, confirm: false)
                 }
+                Button("Cancel", role: .cancel) {}
             } message: {
                 Text("This can't be undone.")
             }
@@ -141,17 +142,13 @@ struct LinksListView: View {
         .navigationTitle(isSelecting ? "\(selection.count) selected" : (scopeCategory == nil ? title : ""))
         .navigationBarTitleDisplayMode(isSelecting || scopeCategory != nil ? .inline : .large)
         .searchable(text: $search, prompt: searchPrompt)
-        .toolbar { if isSelecting { selectionToolbar(shown) } }
-        .toolbar { if !isSelecting && scopeCategory != nil { categoryToolbar } }
-        .toolbar {
-            // One block, so Settings always comes last, in its own glass.
-            if !isSelecting && scopeCategory == nil && !fetched.isEmpty { sortToolbar }
-            if showsSettings && !isSelecting { SettingsToolbarItem(spacedFromOthers: !fetched.isEmpty) }
-        }
+        // One toolbar for both modes, so iOS morphs the buttons when selection turns on or off
+        // instead of removing one set and inserting another.
+        .toolbar { headerToolbar(shown) }
         .hidesTabBar(isSelecting)
         .navigationDestination(item: $detail) { LinkDetailView(link: $0) }
-        .refreshable { await viewModel.refresh() }
-        .animation(.default, value: isSelecting)
+        .refreshable { await pullToRefresh() }
+        .animation(.smooth(duration: 0.35), value: isSelecting)
         .onChange(of: isSelecting) { _, selecting in
             // List clears its selection while it switches to edit mode, so set the pick afterwards.
             guard selecting, let id = preselect else { return }
@@ -220,6 +217,19 @@ struct LinksListView: View {
     }
 
     // MARK: - Toolbar
+
+    @ToolbarContentBuilder
+    private func headerToolbar(_ shown: [Content]) -> some ToolbarContent {
+        if isSelecting {
+            selectionToolbar(shown)
+        } else if scopeCategory != nil {
+            categoryToolbar
+        } else {
+            // Settings always comes last, in its own glass.
+            if !fetched.isEmpty { sortToolbar }
+            if showsSettings { SettingsToolbarItem(spacedFromOthers: !fetched.isEmpty) }
+        }
+    }
 
     @ToolbarContentBuilder
     private func selectionToolbar(_ shown: [Content]) -> some ToolbarContent {
@@ -400,14 +410,26 @@ struct LinksListView: View {
 
     // MARK: - Actions
 
+    /// Picks up links from the Share Extension and sends waiting changes. Page details load
+    /// afterwards, so the spinner doesn't wait on websites, and it stays long enough to settle
+    /// back smoothly instead of snapping away.
+    private func pullToRefresh() async {
+        let started = ContinuousClock.now
+        await viewModel.refresh()
+        await sync.syncNow()
+        let minimum = Duration.milliseconds(600)
+        let elapsed = ContinuousClock.now - started
+        if elapsed < minimum { try? await Task.sleep(for: minimum - elapsed) }
+    }
+
     private func beginSelecting(with link: Content?) {
         selection = []
         preselect = link?.objectID
-        withAnimation { editMode = .active }
+        withAnimation(.smooth(duration: 0.35)) { editMode = .active }
     }
 
     private func exitSelection() {
-        withAnimation { editMode = .inactive }
+        withAnimation(.smooth(duration: 0.35)) { editMode = .inactive }
         selection = []
     }
 

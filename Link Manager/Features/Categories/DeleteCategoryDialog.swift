@@ -9,10 +9,9 @@ extension View {
         context: NSManagedObjectContext,
         onDeleted: @escaping () -> Void = {}
     ) -> some View {
-        confirmationDialog(
+        alert(
             category.wrappedValue.map { "Delete “\($0.displayName)”?" } ?? "",
             isPresented: Binding(get: { category.wrappedValue != nil }, set: { if !$0 { category.wrappedValue = nil } }),
-            titleVisibility: .visible,
             presenting: category.wrappedValue
         ) { target in
             let count = target.linkCount
@@ -28,6 +27,7 @@ extension View {
                     deleteCategory(target, keepLinks: false, context: context, onDeleted: onDeleted)
                 }
             }
+            Button("Cancel", role: .cancel) {}
         } message: { target in
             let count = target.linkCount
             Text(count == 0 ? "This category has no links." : "Choose what happens to its \(count == 1 ? "1 link" : "\(count) links").")

@@ -86,11 +86,12 @@ struct EditLinkSheet: View {
                     Button("Save", role: .confirm, action: save)
                 }
             }
-            .confirmationDialog("Delete this link?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            .alert("Delete this link?", isPresented: $confirmingDelete) {
                 Button("Delete Link", role: .destructive) {
                     dismiss()
                     onDelete()
                 }
+                Button("Cancel", role: .cancel) {}
             } message: {
                 Text("This can't be undone.")
             }

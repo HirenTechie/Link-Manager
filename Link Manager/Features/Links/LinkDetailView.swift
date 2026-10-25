@@ -1,7 +1,8 @@
 import CoreData
 import SwiftUI
 
-/// One link in full (canvas: Link detail). Open is the main action; Share and Delete sit beside it.
+/// One link in full (canvas: Link detail). The system bottom toolbar holds Share, Open (the main
+/// action) and Delete.
 struct LinkDetailView: View {
     @ObservedObject var link: Content
 
@@ -63,16 +64,17 @@ struct LinkDetailView: View {
 
                 Button("Edit") { isEditing = true }
             }
+            bottomToolbar
         }
-        .safeAreaInset(edge: .bottom) { bottomBar }
         .sheet(isPresented: $isEditing) {
             EditLinkSheet(link: link, onDelete: deleteLink)
         }
         .sheet(isPresented: $isMoving) {
             MoveToCategorySheet(links: [link])
         }
-        .confirmationDialog("Delete this link?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+        .alert("Delete this link?", isPresented: $confirmingDelete) {
             Button("Delete Link", role: .destructive, action: deleteLink)
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("This can't be undone.")
         }
@@ -131,48 +133,39 @@ struct LinkDetailView: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    private var bottomBar: some View {
-        GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
-                Button {
-                    if let url = link.url { openURL(url) }
-                } label: {
-                    Label("Open", systemImage: "arrow.up.right.square")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.extraLarge)
-                .disabled(link.url == nil)
-
-                if let url = link.url {
-                    ShareLink(item: url) {
-                        Image(systemName: "square.and.arrow.up")
-                            .frame(width: 30, height: 30)
-                    }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .controlSize(.extraLarge)
-                    .accessibilityLabel("Share")
-                }
-
-                Button(role: .destructive) {
-                    confirmingDelete = true
-                } label: {
-                    Image(systemName: "trash")
-                        .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.extraLarge)
-                .tint(.red)
-                .accessibilityLabel("Delete link")
+    @ToolbarContentBuilder
+    private var bottomToolbar: some ToolbarContent {
+        if let url = link.url {
+            ToolbarItem(placement: .bottomBar) {
+                ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 16)
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            Button {
+                if let url = link.url { openURL(url) }
+            } label: {
+                // Toolbars show a Label as its icon only; Open is the main action, so say it.
+                HStack(spacing: 6) {
+                    Image(systemName: "safari")
+                    Text("Open")
+                }
+                .font(.headline)
+                .padding(.horizontal, 14)
+            }
+            .accessibilityLabel("Open")
+            .buttonStyle(.glassProminent)
+            .disabled(link.url == nil)
+        }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            Button(role: .destructive) {
+                confirmingDelete = true
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .tint(.red)
+        }
     }
 
     private var metaLine: String {
