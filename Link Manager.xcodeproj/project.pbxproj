@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		9A3220352F10808E00BC49E5 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9A32202B2F10808E00BC49E5 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		9AF1BA5E0000000000000021 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 9AF1BA5E0000000000000011 /* FirebaseAuth */; };
+		9AF1BA5E0000000000000022 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 9AF1BA5E0000000000000012 /* GoogleSignIn */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -117,6 +119,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9AF1BA5E0000000000000021 /* FirebaseAuth in Frameworks */,
+				9AF1BA5E0000000000000022 /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -187,6 +191,8 @@
 			);
 			name = "Link Manager";
 			packageProductDependencies = (
+				9AF1BA5E0000000000000011 /* FirebaseAuth */,
+				9AF1BA5E0000000000000012 /* GoogleSignIn */,
 			);
 			productName = "Link Manager";
 			productReference = 9A3220182F10802F00BC49E5 /* Link Manager.app */;
@@ -268,6 +274,10 @@
 			);
 			mainGroup = 9A32200F2F10802F00BC49E5;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				9AF1BA5E0000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				9AF1BA5E0000000000000002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9A3220192F10802F00BC49E5 /* Products */;
 			projectDirPath = "";
@@ -679,6 +689,38 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		9AF1BA5E0000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.1.1;
+			};
+		};
+		9AF1BA5E0000000000000002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		9AF1BA5E0000000000000011 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9AF1BA5E0000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		9AF1BA5E0000000000000012 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9AF1BA5E0000000000000002 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9A3220102F10802F00BC49E5 /* Project object */;
 }

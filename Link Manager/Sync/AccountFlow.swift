@@ -57,7 +57,7 @@ nonisolated enum SignInStep: Equatable, Sendable {
     case done(SignInDestination)
 }
 
-nonisolated enum SignInMethod: Sendable {
+nonisolated enum SignInMethod: String, Sendable {
     case apple, google
 }
 

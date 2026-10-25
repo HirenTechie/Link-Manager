@@ -69,7 +69,7 @@ struct RootTabView: View {
             NewLinkSheet()
         }
         .fullScreenCover(isPresented: Binding(get: { !hasSeenWelcome }, set: { if !$0 { hasSeenWelcome = true } })) {
-            WelcomeView { hasSeenWelcome = true }
+            OnboardingFlow { hasSeenWelcome = true }
         }
     }
 }
