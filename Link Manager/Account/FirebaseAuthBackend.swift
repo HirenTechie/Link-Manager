@@ -3,6 +3,7 @@ import CryptoKit
 import FirebaseAuth
 import FirebaseCore
 import GoogleSignIn
+import OSLog
 import UIKit
 
 /// Signs in with Apple or Google and hands the result to Firebase Auth.
@@ -94,8 +95,12 @@ final class FirebaseAuthBackend: AuthBackend {
         return AccountUser(id: user.uid, displayName: user.displayName, method: isGoogle ? .google : .apple)
     }
 
+    private static let log = Logger(subsystem: "com.hiren.LinkManager", category: "SignIn")
+
     private static func failure(from error: Error) -> SignInFailure {
         let nsError = error as NSError
+        let details = (nsError.userInfo[NSUnderlyingErrorKey] as? NSError)?.userInfo.description ?? ""
+        log.error("Sign-in failed: \(nsError.domain, privacy: .public) \(nsError.code) \(nsError.localizedDescription, privacy: .public) \(details, privacy: .public)")
         return SignInFailure(domain: nsError.domain, code: nsError.code)
     }
 
