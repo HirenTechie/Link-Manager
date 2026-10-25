@@ -72,7 +72,10 @@ final class FirebaseAuthBackend: AuthBackend {
     // MARK: - Google
 
     private func signInWithGoogle() async throws -> AccountUser {
-        guard let clientID = FirebaseApp.app()?.options.clientID else { throw SignInFailure.other }
+        // The iOS client was made by hand in Google Cloud, so its ID lives in Info.plist.
+        let clientID = FirebaseApp.app()?.options.clientID
+            ?? Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String
+        guard let clientID else { throw SignInFailure.other }
         GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
         guard let presenter = Self.topViewController() else { throw SignInFailure.other }
 
