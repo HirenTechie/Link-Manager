@@ -71,10 +71,15 @@ struct LinksListView: View {
         if case .category(let category) = scope { category } else { nil }
     }
 
-    /// Home and Favorites group by day; a category is one flat list (canvas: Category detail).
-    private var groupsByDay: Bool {
+    /// Home and Favorites group by day, or by category when sorted by it; a category is one
+    /// flat list (canvas: Category detail).
+    private var groupsByDay: Bool { offersCategorySort && sortField == .date }
+    private var groupsByCategory: Bool { offersCategorySort && sortField == .category }
+
+    /// Sorting by category only makes sense on lists that mix categories.
+    private var offersCategorySort: Bool {
         switch scope {
-        case .all, .favorites: sortField == .date
+        case .all, .favorites: true
         case .category, .unsorted: false
         }
     }
@@ -127,6 +132,21 @@ struct LinksListView: View {
                         ForEach(section.items, id: \.objectID, content: row)
                     } header: {
                         Text(section.day.title)
+                    }
+                    .headerProminence(.increased)
+                }
+            } else if groupsByCategory {
+                ForEach(LinkCategorySections.sections(shown)) { section in
+                    Section {
+                        ForEach(section.items, id: \.objectID, content: row)
+                    } header: {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(section.category?.categoryColor.color ?? .gray)
+                                .frame(width: 10, height: 10)
+                                .accessibilityHidden(true)
+                            Text(section.title)
+                        }
                     }
                     .headerProminence(.increased)
                 }
@@ -204,13 +224,13 @@ struct LinksListView: View {
         if let url = link.url {
             Button { openURL(url) } label: { Label("Open", systemImage: "arrow.up.right.square") }
             Button { UIPasteboard.general.string = url.absoluteString } label: { Label("Copy Link", systemImage: "doc.on.doc") }
-            ShareLink(item: url) { Label("Share…", systemImage: "square.and.arrow.up") }
+            ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
             Divider()
         }
         Button { setFavorite([link], to: !link.isFavorite) } label: {
-            Label(link.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: link.isFavorite ? "heart.slash" : "heart")
+            Label(link.isFavorite ? "Unfavorite" : "Favorite", systemImage: link.isFavorite ? "heart.slash" : "heart")
         }
-        Button { moving = MoveRequest(links: [link]) } label: { Label("Move to Category…", systemImage: "folder") }
+        Button { moving = MoveRequest(links: [link]) } label: { Label("Move to Category", systemImage: "folder") }
         Button { editing = link } label: { Label("Edit", systemImage: "pencil") }
         Divider()
         Button { beginSelecting(with: link) } label: { Label("Select", systemImage: "checkmark.circle") }
@@ -271,7 +291,7 @@ struct LinksListView: View {
             Button { beginSelecting(with: nil) } label: { Label("Select", systemImage: "checklist") }
             Menu {
                 Picker("Sort by", selection: $sortField) {
-                    ForEach(LinkSortField.allCases) { Text($0.name).tag($0) }
+                    ForEach(LinkSortField.allCases.filter { $0 != .category || offersCategorySort }) { Text($0.name).tag($0) }
                 }
                 Picker("Order", selection: $sortAscending) {
                     Text(sortField.orderName(ascending: false)).tag(false)
@@ -302,7 +322,7 @@ struct LinksListView: View {
 
     @ViewBuilder
     private func categoryMenu(_ category: Category) -> some View {
-        Button { editingCategory = category } label: { Label("Edit Name and Icon", systemImage: "pencil") }
+        Button { editingCategory = category } label: { Label("Edit Category", systemImage: "pencil") }
         Button { beginSelecting(with: nil) } label: { Label("Select Links", systemImage: "checklist") }
             .disabled(fetched.isEmpty)
         Divider()
@@ -312,7 +332,7 @@ struct LinksListView: View {
             Text("Title").tag(CategorySort.title)
         }
         Divider()
-        Button(role: .destructive) { categoryToDelete = category } label: { Label("Delete Category…", systemImage: "trash") }
+        Button(role: .destructive) { categoryToDelete = category } label: { Label("Delete Category", systemImage: "trash") }
     }
 
     // MARK: - Category screen
@@ -323,8 +343,8 @@ struct LinksListView: View {
     private var categorySort: Binding<CategorySort> {
         Binding {
             switch (sortField, sortAscending) {
-            case (.date, false): .newest
-            case (.date, true): .oldest
+            case (.date, false), (.category, false): .newest
+            case (.date, true), (.category, true): .oldest
             default: .title
             }
         } set: { choice in

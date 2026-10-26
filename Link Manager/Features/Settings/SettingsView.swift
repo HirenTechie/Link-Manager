@@ -4,7 +4,7 @@ import SwiftUI
 /// (canvas: Settings and account, boards 1 and 2).
 ///
 /// Like the iOS Settings app, your account comes first: "Sign in" when signed out, you when
-/// signed in (opening Account). Sync follows while signed in, then General and About.
+/// signed in (opening Account). Sync follows while signed in, then General, then Sign Out.
 struct SettingsView: View {
     private enum Route: Hashable { case account, shareHelp }
 
@@ -13,6 +13,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var path: [Route] = []
     @State private var isShowingSignIn = false
+    @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -22,6 +23,12 @@ struct SettingsView: View {
                 if account.user != nil { SyncSection() }
 
                 Section("General") {
+                    Picker(selection: $appearance) {
+                        ForEach(AppAppearance.allCases) { Text($0.name).tag($0) }
+                    } label: {
+                        SettingsLabel("Appearance", symbol: "circle.lefthalf.filled", color: .blue)
+                    }
+
                     Toggle(isOn: Binding(get: { lock.isEnabled }, set: { isOn in Task { await lock.setEnabled(isOn) } })) {
                         SettingsLabel("Lock with \(lock.method.name)", symbol: lock.method.symbol, color: .green)
                     }
@@ -32,9 +39,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("About") {
-                    LabeledContent("Version", value: Self.version)
-                }
+                if account.user != nil { SignOutSection() }
             }
             .listStyle(.insetGrouped)
             .navigationTitle("Settings")
@@ -115,13 +120,6 @@ struct SettingsView: View {
                 Text("Without an account, your links are saved only on this iPhone.")
             }
         }
-    }
-
-    private static var version: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
-        let build = info?["CFBundleVersion"] as? String ?? "1"
-        return "\(short) (\(build))"
     }
 }
 

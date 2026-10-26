@@ -79,6 +79,16 @@ struct AppLockTests {
         #expect(makeLock().isLocked)
     }
 
+    /// Someone holding your unlocked phone can't just switch the lock off.
+    @Test func turningOffAsksFirst() async {
+        let lock = makeLock()
+        await lock.setEnabled(true)
+        auth.succeeds = false
+        await lock.setEnabled(false)
+        #expect(lock.isEnabled)
+        #expect(auth.asks == 2)
+    }
+
     @Test func turningOffUnlocks() async {
         let lock = makeLock()
         await lock.setEnabled(true)

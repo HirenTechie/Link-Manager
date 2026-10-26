@@ -11,7 +11,7 @@ struct LinkManagerApp: App {
 
     init() {
         FirebaseAuthBackend.configure()
-        _account = State(initialValue: AccountSession(backend: FirebaseAuthBackend()))
+        _account = State(initialValue: AccountSession(backend: FirebaseAuthBackend(), profiles: FirestoreProfileStore()))
         _sync = State(initialValue: SyncEngine(local: LocalSyncStore(context: PersistenceController.shared.container.viewContext),
                                                remote: FirestoreSyncStore()))
         #if DEBUG
@@ -42,6 +42,7 @@ struct LinkManagerApp: App {
                 .environment(sync)
                 .environment(lock)
                 .appLock(lock)
+                .appAppearance()
                 .onOpenURL { url in GIDSignIn.sharedInstance.handle(url) }
         }
     }

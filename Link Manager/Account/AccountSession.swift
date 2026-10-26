@@ -9,6 +9,8 @@ nonisolated struct AccountUser: Equatable, Sendable {
     var email: String? = nil
     /// The Google profile photo; Apple doesn't share one.
     var photoURL: URL? = nil
+    /// The photo you chose yourself (150 × 150 JPEG); it wins over `photoURL`.
+    var photoData: Data? = nil
 
     /// Shown under your name, like the Apple Account row in iOS Settings. Apple's
     /// "Hide My Email" addresses are relays, so say so instead of showing one.
@@ -64,14 +66,43 @@ final class AccountSession {
 
     private let backend: AuthBackend
     private let defaults: UserDefaults
+    private let profiles: ProfileStore?
 
     private static let lastMethodKey = "account.lastMethod"
     private static let lastUserKey = "account.lastUserID"
 
-    init(backend: AuthBackend, defaults: UserDefaults = PersistenceController.sharedDefaults) {
+    static let maxNameLength = 30
+
+    init(backend: AuthBackend, defaults: UserDefaults = PersistenceController.sharedDefaults, profiles: ProfileStore? = nil) {
         self.backend = backend
         self.defaults = defaults
+        self.profiles = profiles
         self.user = backend.currentUser()
+        if user != nil { Task { await loadProfile() } }
+    }
+
+    /// Your own name and photo, if you've set them.
+    func loadProfile() async {
+        guard let profiles, let id = user?.id,
+              let profile = try? await profiles.load(userID: id), user?.id == id else { return }
+        if let name = profile.name, !name.isEmpty { user?.displayName = name }
+        user?.photoData = profile.photo
+    }
+
+    /// Saves your name and photo to your account. Nothing changes here if it fails.
+    func saveProfile(name: String, photo: PhotoChange) async throws {
+        guard let current = user else { return }
+        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxNameLength))
+        guard !trimmed.isEmpty else { throw ProfileError.emptyName }
+        let newPhoto: Data? = switch photo {
+        case .keep: current.photoData
+        case .remove: nil
+        case .set(let data): data
+        }
+        try await profiles?.save(UserProfile(name: trimmed, photo: newPhoto), userID: current.id)
+        guard user?.id == current.id else { return }
+        user?.displayName = trimmed
+        user?.photoData = newPhoto
     }
 
     /// "Last time you used Apple", so a returning person picks the same account.
@@ -96,6 +127,7 @@ final class AccountSession {
             user = signedIn
             defaults.set(method.rawValue, forKey: Self.lastMethodKey)
             defaults.set(signedIn.id, forKey: Self.lastUserKey)
+            await loadProfile()
             return true
         } catch {
             errorMessage = SignInRouter.message(for: error)

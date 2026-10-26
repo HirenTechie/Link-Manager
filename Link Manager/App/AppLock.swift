@@ -61,11 +61,15 @@ final class AppLock {
     var method: LockMethod { authenticator.method }
     var isAvailable: Bool { authenticator.isAvailable }
 
-    /// Turning it on asks once first, so nobody locks themselves out by mistake.
+    /// Turning it on asks first, so nobody locks themselves out by mistake; turning it off asks
+    /// too, so someone holding your unlocked phone can't switch it off.
     func setEnabled(_ isOn: Bool) async {
+        guard isOn != isEnabled else { return }
         if isOn {
             guard authenticator.isAvailable,
                   await authenticator.authenticate(reason: "Turn on \(method.name) for Link Manager.") else { return }
+        } else if authenticator.isAvailable {
+            guard await authenticator.authenticate(reason: "Turn off \(method.name) for Link Manager.") else { return }
         }
         isEnabled = isOn
         defaults.set(isOn, forKey: Self.key)
@@ -146,6 +150,7 @@ private final class LockWindow {
         previousKeyWindow = scene.keyWindow
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
+        window.overrideUserInterfaceStyle = AppAppearance.current.style
         window.rootViewController = UIHostingController(rootView: LockScreen().environment(lock))
         window.makeKeyAndVisible()
         self.window = window

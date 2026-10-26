@@ -189,9 +189,9 @@ struct CategoriesView: View {
         .accessibilityLabel("\(category.displayName), \(category.linkCount) links")
         .contextMenu {
             Button { path.append(.category(category)) } label: { Label("Open", systemImage: "folder") }
-            Button { editorMode = EditorRequest(mode: .edit(category)) } label: { Label("Edit Name and Icon", systemImage: "pencil") }
+            Button { editorMode = EditorRequest(mode: .edit(category)) } label: { Label("Edit Category", systemImage: "pencil") }
             Divider()
-            Button(role: .destructive) { pendingDelete = category } label: { Label("Delete Category…", systemImage: "trash") }
+            Button(role: .destructive) { pendingDelete = category } label: { Label("Delete Category", systemImage: "trash") }
         }
     }
 }

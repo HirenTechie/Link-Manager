@@ -1,18 +1,11 @@
 import OSLog
 import SwiftUI
 
-/// Settings › your name (canvas: 3 · Account). Who you're signed in as, and Sign out.
-///
-/// Sign out asks first (canvas: 4a and 4): changes that haven't synced get a warning, then you
-/// choose whether this iPhone keeps your links. Removing them only clears this iPhone; they
-/// stay in your account.
+/// Settings › your name (canvas: 3 · Account). Who you're signed in as, and Edit for your own
+/// name and photo. Sign Out is in Settings.
 struct AccountView: View {
     @Environment(AccountSession.self) private var account
-    @Environment(SyncEngine.self) private var sync
-    @State private var signOutStep: SignOutDecision.Step?
-    @State private var isSyncingBeforeSignOut = false
-
-    private let log = Logger(subsystem: "com.hiren.LinkManager", category: "SignIn")
+    @State private var isEditing = false
 
     var body: some View {
         List {
@@ -48,24 +41,46 @@ struct AccountView: View {
                 } footer: {
                     Text("People in your shared folders see only your name, never your email.")
                 }
-
-                Section {
-                    Button(role: .destructive, action: beginSignOut) {
-                        HStack {
-                            Spacer()
-                            if isSyncingBeforeSignOut { ProgressView() } else { Text("Sign Out") }
-                            Spacer()
-                        }
-                    }
-                    .disabled(isSyncingBeforeSignOut)
-                } footer: {
-                    Text("Your links stay in your account. You choose whether this iPhone keeps a copy.")
-                }
             }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if account.user != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Edit") { isEditing = true }
+                }
+            }
+        }
+        .sheet(isPresented: $isEditing) { EditProfileSheet() }
+    }
+}
+
+/// Sign Out, at the bottom of Settings. It asks first (canvas: 4a and 4): changes that haven't
+/// synced get a warning, then you choose whether this iPhone keeps your links. Removing them
+/// only clears this iPhone; they stay in your account.
+struct SignOutSection: View {
+    @Environment(AccountSession.self) private var account
+    @Environment(SyncEngine.self) private var sync
+    @State private var signOutStep: SignOutDecision.Step?
+    @State private var isSyncingBeforeSignOut = false
+
+    private let log = Logger(subsystem: "com.hiren.LinkManager", category: "SignIn")
+
+    var body: some View {
+        Section {
+            Button(role: .destructive, action: beginSignOut) {
+                HStack {
+                    Spacer()
+                    if isSyncingBeforeSignOut { ProgressView() } else { Text("Sign Out") }
+                    Spacer()
+                }
+            }
+            .disabled(isSyncingBeforeSignOut)
+        } footer: {
+            Text("Your links stay in your account. You choose whether this iPhone keeps a copy.")
+        }
         .alert(alertTitle, isPresented: isAsking, presenting: signOutStep) { step in
             ForEach(SignOutDecision.choices(for: step), id: \.self) { choice in
                 Button(label(for: choice), role: isDestructive(choice) ? .destructive : nil) { choose(choice) }
@@ -147,7 +162,9 @@ struct AccountAvatar: View {
     var body: some View {
         initial
             .overlay {
-                if let photo = photo ?? user.photoURL.flatMap(AvatarPhoto.cached) {
+                if let own = user.photoData.flatMap(UIImage.init(data:)) {
+                    Image(uiImage: own).resizable().scaledToFill()
+                } else if let photo = photo ?? user.photoURL.flatMap(AvatarPhoto.cached) {
                     Image(uiImage: photo).resizable().scaledToFill()
                 }
             }
