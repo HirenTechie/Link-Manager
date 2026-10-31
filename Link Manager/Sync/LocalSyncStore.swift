@@ -5,9 +5,11 @@ import Foundation
 @MainActor
 final class LocalSyncStore {
     let context: NSManagedObjectContext
+    let thumbnailsDirectory: URL?
 
-    init(context: NSManagedObjectContext) {
+    init(context: NSManagedObjectContext, thumbnails: URL? = nil) {
         self.context = context
+        self.thumbnailsDirectory = thumbnails
     }
 
     func snapshot() -> SyncSnapshot {
@@ -95,7 +97,12 @@ final class LocalSyncStore {
 
     /// Signing out with "Remove from this iPhone": no links, and the starting categories back.
     func removeAll() throws {
-        for content in (try? context.fetch(Content.fetchRequest())) ?? [] { context.delete(content) }
+        for content in (try? context.fetch(Content.fetchRequest())) ?? [] {
+            if let file = ThumbnailStore.fileURL(forStored: content.thumbIconUrl, in: thumbnailsDirectory ?? ThumbnailStore.directory) {
+                try? FileManager.default.removeItem(at: file)
+            }
+            context.delete(content)
+        }
         for group in (try? context.fetch(LinkGroup.fetchRequest())) ?? [] { context.delete(group) }
         for category in fetchCategories() { context.delete(category) }
         let categories = CategoryStore(context: context)

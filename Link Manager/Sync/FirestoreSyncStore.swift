@@ -96,14 +96,15 @@ final class FirestoreSyncStore: RemoteSyncStore {
 
     private static let tombstone: [String: Any] = ["deleted": true, "updatedAt": FieldValue.serverTimestamp()]
 
-    private static func fields(_ link: SyncLink) -> [String: Any] {
+    static func fields(_ link: SyncLink) -> [String: Any] {
         ["url": link.url, "title": link.title ?? NSNull(), "note": link.note ?? NSNull(),
          "categoryKey": link.categoryKey ?? NSNull(), "isFavorite": link.isFavorite,
-         "savedAt": Timestamp(date: link.savedAt), "deleted": false,
+         // No `deleted` here: a late edit must never undo a delete from another device.
+         "savedAt": Timestamp(date: link.savedAt),
          "updatedAt": FieldValue.serverTimestamp()]
     }
 
-    private static func fields(_ category: SyncCategory) -> [String: Any] {
+    static func fields(_ category: SyncCategory) -> [String: Any] {
         ["key": category.key, "name": category.name, "symbolName": category.symbolName ?? NSNull(),
          "colorName": category.colorName ?? NSNull(), "sortOrder": category.sortOrder,
          "builtInKey": category.builtInKey ?? NSNull(), "deleted": false,

@@ -30,6 +30,13 @@ final class SyncEngine {
     private var triedWhileOffline = false
     private var ledger = SyncLedger()
     private var userID: String?
+    /// Goes up on every stop, so work that finishes after a sign-out can't touch what follows.
+    private var session = 0
+    /// The first sync hasn't succeeded yet, so nothing else may send or listen.
+    private var needsFirstSync = false
+    /// Links that arrived before their category. Links and categories are separate listeners,
+    /// so either can come first; these get their category when it arrives.
+    private var parkedLinks: [SyncLink] = []
 
     private let local: LocalSyncStore
     private let remote: RemoteSyncStore
@@ -63,12 +70,15 @@ final class SyncEngine {
     /// First sync after sign-in: bring both sides together, then keep listening. If this
     /// iPhone's links belong to another account, ask before anything is sent.
     func start(userID: String) async {
-        guard self.userID != userID else { return }
+        if self.userID == userID, isRunning || otherAccountLinkCount != nil { return }
         stop()
         self.userID = userID
-        ledger = SyncLedger.load(for: userID, from: defaults)
 
+        // What the ledger remembers is only true of links this account left here. Used with
+        // anyone else's links, everything "missing" would look deleted and be deleted for real.
         let owner = defaults.string(forKey: Self.localOwnerKey)
+        ledger = owner == userID ? SyncLedger.load(for: userID, from: defaults) : SyncLedger()
+
         let count = local.snapshot().links.count
         if let owner, owner != userID, count > 0 {
             otherAccountLinkCount = count
@@ -87,31 +97,57 @@ final class SyncEngine {
         await firstSync(userID: userID)
     }
 
+    /// Brings both sides together. When this iPhone has synced before, a change it hasn't sent
+    /// yet wins over the account, and everything else comes from the account; the first time,
+    /// `SyncMerger` combines them. A delete in the account always wins. If this fails, the next
+    /// change, return to the app, Try Now or reconnect runs it again.
     private func firstSync(userID: String) async {
+        let current = session
         isRunning = true
         isSyncing = true
+        needsFirstSync = true
         do {
             let account = try await remote.fetchAll(userID: userID)
-            let here = local.snapshot()
-            let accountLinks = account.links.filter { !account.deletedLinkIDs.contains($0.id) }
-            try local.delete(linkIDs: Set(here.links.map(\.id)).intersection(account.deletedLinkIDs), categoryKeys: [])
+            guard session == current else { return }
 
-            let merged = SyncMerger.merge(local: here.links.filter { !account.deletedLinkIDs.contains($0.id) },
-                                          remote: accountLinks,
-                                          localCategories: here.categories, remoteCategories: account.categories)
+            let here = local.snapshot()
+            let hasSynced = ledger.lastSynced != nil
+            let unsent = hasSynced ? ledger.changes(links: here.links, categories: here.categories) : SyncLedger.Changes()
+            let editedIDs = Set(unsent.upsertLinks.map(\.id))
+            let goneIDs = Set(unsent.deletedLinkIDs)
+            let editedKeys = Set(unsent.upsertCategories.map(\.key))
+            let goneKeys = Set(unsent.deletedCategoryKeys)
+
+            try local.delete(linkIDs: Set(here.links.map(\.id)).intersection(account.deletedLinkIDs),
+                             categoryKeys: Set(here.categories.map(\.key)).intersection(account.deletedCategoryKeys))
+
+            let accountLinks = account.links.filter { !account.deletedLinkIDs.contains($0.id) }
+            let accountIDs = Set(accountLinks.map(\.id))
+            let accountKeys = Set(account.categories.map(\.key))
+            let merged = SyncMerger.merge(
+                local: here.links.filter { link in
+                    !account.deletedLinkIDs.contains(link.id)
+                        && (!hasSynced || editedIDs.contains(link.id) || !accountIDs.contains(link.id))
+                },
+                remote: accountLinks.filter { !editedIDs.contains($0.id) && !goneIDs.contains($0.id) },
+                localCategories: here.categories.filter { category in
+                    !account.deletedCategoryKeys.contains(category.key)
+                        && (!hasSynced || editedKeys.contains(category.key) || !accountKeys.contains(category.key))
+                },
+                remoteCategories: account.categories.filter { !editedKeys.contains($0.key) && !goneKeys.contains($0.key) })
             try local.apply(links: merged.links, categories: merged.categories)
 
-            // Send whatever the account doesn't have yet: always on the first sign-in on this
+            // Send what the account doesn't have yet: always on the first sign-in on this
             // iPhone, otherwise only with Sync automatically on (off, it waits for Sync now).
             let after = local.snapshot()
-            let isFirstSync = ledger.lastSynced == nil
-            if autoSync || isFirstSync {
+            if autoSync || !hasSynced {
                 var accountState = SyncLedger()
                 accountState.record(links: accountLinks, categories: account.categories, at: Date())
                 var missing = accountState.changes(links: after.links, categories: after.categories)
-                missing.deletedLinkIDs = []
-                missing.deletedCategoryKeys = []
+                missing.deletedLinkIDs = unsent.deletedLinkIDs
+                missing.deletedCategoryKeys = unsent.deletedCategoryKeys
                 if missing.count > 0 { try await remote.push(userID: userID, changes: missing) }
+                guard session == current else { return }
                 ledger.record(links: after.links, categories: after.categories, at: Date())
             } else {
                 // What came down from the account is in step; this iPhone's own changes still wait.
@@ -119,16 +155,20 @@ final class SyncEngine {
             }
             ledger.save(for: userID, in: defaults)
             defaults.set(userID, forKey: Self.localOwnerKey)
+            needsFirstSync = false
             lastPushFailed = false
             connection = .online
         } catch {
+            guard session == current else { return }
             lastPushFailed = true
         }
         isSyncing = false
         refreshPending()
 
-        remote.startListening(userID: userID) { [weak self] changes in
-            self?.receive(changes)
+        if !needsFirstSync {
+            remote.startListening(userID: userID) { [weak self] changes in
+                self?.receive(changes)
+            }
         }
     }
 
@@ -144,8 +184,12 @@ final class SyncEngine {
 
     /// Stops syncing; this iPhone's links stay as they are.
     func stop() {
+        session += 1
         remote.stopListening()
         isRunning = false
+        isSyncing = false
+        needsFirstSync = false
+        parkedLinks = []
         userID = nil
         otherAccountLinkCount = nil
         pendingChanges = 0
@@ -158,6 +202,7 @@ final class SyncEngine {
     /// Something changed on this iPhone (the app, the Share Extension, or coming back to the app).
     func localDidChange() async {
         guard isRunning else { return }
+        if await retryFirstSync() { return }
         refreshPending()
         if autoSync, pendingChanges > 0 { await push() }
     }
@@ -170,6 +215,7 @@ final class SyncEngine {
             return
         }
         triedWhileOffline = false
+        if await retryFirstSync() { return }
         await push()
     }
 
@@ -185,49 +231,81 @@ final class SyncEngine {
         self.connection = connection
         if connection == .online {
             triedWhileOffline = false
-            if autoSync, isRunning { Task { await push() } }
+            if isRunning {
+                Task {
+                    if await retryFirstSync() { return }
+                    if autoSync { await push() }
+                }
+            }
         }
     }
 
     // MARK: - Private
 
-    private func push() async {
-        guard let userID, !isSyncing else { return }
-        let here = local.snapshot()
-        let changes = ledger.changes(links: here.links, categories: here.categories)
-        guard changes.count > 0 else { return refreshPending() }
+    /// Runs a failed first sync again. Returns true when one was needed.
+    private func retryFirstSync() async -> Bool {
+        guard needsFirstSync, let userID else { return false }
+        if !isSyncing { await firstSync(userID: userID) }
+        return true
+    }
 
+    /// Sends what's changed, and keeps going while Sync automatically is on, so changes made
+    /// during a slow send don't wait for the next save.
+    private func push() async {
+        guard let userID, !isSyncing, !needsFirstSync else { return }
+        let current = session
         isSyncing = true
-        defer { isSyncing = false }
-        do {
-            try await remote.push(userID: userID, changes: changes)
-            ledger.record(links: here.links, categories: here.categories, at: Date())
-            ledger.save(for: userID, in: defaults)
-            lastPushFailed = false
-            connection = .online // the server took it, whatever the network monitor thinks
-        } catch {
-            lastPushFailed = true
+        while true {
+            let here = local.snapshot()
+            let changes = ledger.changes(links: here.links, categories: here.categories)
+            guard changes.count > 0 else { break }
+            do {
+                try await remote.push(userID: userID, changes: changes)
+                guard session == current else { return }
+                // Only what was sent: other devices' changes may have arrived during the send.
+                ledger.mark(SyncSnapshot(links: changes.upsertLinks, categories: changes.upsertCategories,
+                                         deletedLinkIDs: Set(changes.deletedLinkIDs),
+                                         deletedCategoryKeys: Set(changes.deletedCategoryKeys)), at: Date())
+                ledger.save(for: userID, in: defaults)
+                lastPushFailed = false
+                connection = .online // the server took it, whatever the network monitor thinks
+            } catch {
+                guard session == current else { return }
+                lastPushFailed = true
+                break
+            }
+            if !autoSync { break }
         }
+        isSyncing = false
         refreshPending()
     }
 
-    /// Changes from another device. This iPhone's unsent edits to the same link win for now.
+    /// Changes from another device. A delete from the account always wins. Otherwise this
+    /// iPhone's unsent edits, and links it deleted but hasn't told the account about, stay.
     private func receive(_ changes: SyncSnapshot) {
         guard isRunning, let userID else { return }
         let here = local.snapshot()
         let unsent = ledger.changes(links: here.links, categories: here.categories)
-        let unsentLinks = Set(unsent.upsertLinks.map(\.id))
-        let unsentCategories = Set(unsent.upsertCategories.map(\.key))
+        let keptLinks = Set(unsent.upsertLinks.map(\.id)).union(unsent.deletedLinkIDs)
+        let keptCategories = Set(unsent.upsertCategories.map(\.key)).union(unsent.deletedCategoryKeys)
 
-        let accepted = SyncSnapshot(
-            links: changes.links.filter { !unsentLinks.contains($0.id) },
-            categories: changes.categories.filter { !unsentCategories.contains($0.key) },
-            deletedLinkIDs: changes.deletedLinkIDs,
-            deletedCategoryKeys: changes.deletedCategoryKeys)
+        let categories = changes.categories.filter { !keptCategories.contains($0.key) }
+        let knownKeys = Set(here.categories.map(\.key)).subtracting(changes.deletedCategoryKeys).union(categories.map(\.key))
+        let newIDs = Set(changes.links.map(\.id))
+        let waiting = parkedLinks.filter { !newIDs.contains($0.id) && !changes.deletedLinkIDs.contains($0.id) }
+        let links = (changes.links + waiting).filter { !keptLinks.contains($0.id) }
+        parkedLinks = links.filter { link in link.categoryKey.map { !knownKeys.contains($0) } ?? false }
+
         do {
-            try local.delete(linkIDs: accepted.deletedLinkIDs, categoryKeys: accepted.deletedCategoryKeys)
-            try local.apply(links: accepted.links, categories: accepted.categories)
-            ledger.mark(accepted, at: Date())
+            try local.delete(linkIDs: changes.deletedLinkIDs, categoryKeys: changes.deletedCategoryKeys)
+            try local.apply(links: links, categories: categories)
+            // Everything now here came from the account or is untouched, so none of it is a
+            // change to send, even a link that's briefly without its category.
+            let after = local.snapshot()
+            ledger.mark(SyncSnapshot(links: after.links.filter { !keptLinks.contains($0.id) },
+                                     categories: after.categories.filter { !keptCategories.contains($0.key) },
+                                     deletedLinkIDs: changes.deletedLinkIDs,
+                                     deletedCategoryKeys: changes.deletedCategoryKeys), at: Date())
             ledger.save(for: userID, in: defaults)
         } catch {
             lastPushFailed = true

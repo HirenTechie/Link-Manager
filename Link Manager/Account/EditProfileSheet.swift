@@ -1,8 +1,9 @@
 import PhotosUI
 import SwiftUI
 
-/// Account › Edit (canvas: Edit profile). Your photo, cropped in a circle, and your name.
-struct EditProfileSheet: View {
+/// Settings › your name (canvas: 3 · Edit Profile). Your photo, cropped in a circle, and your
+/// name. Your email comes from Google or Apple, so it isn't here.
+struct EditProfileView: View {
     @Environment(AccountSession.self) private var account
     @Environment(\.dismiss) private var dismiss
 
@@ -38,14 +39,24 @@ struct EditProfileSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        List {
                 Section {
-                    VStack(spacing: 10) {
-                        if let preview { AccountAvatar(user: preview, size: 104) }
+                    VStack(spacing: 8) {
                         PhotosPicker(selection: $pickedItem, matching: .images) {
-                            Text(hasOwnPhoto ? "Change Photo" : "Choose Photo").font(.body.weight(.medium))
+                            if let preview {
+                                AccountAvatar(user: preview, size: 112)
+                                    .overlay(alignment: .bottomTrailing) {
+                                        Image(systemName: "camera.fill")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 34, height: 34)
+                                            .background(Color.accentColor, in: Circle())
+                                            .overlay(Circle().stroke(Color(.systemGroupedBackground), lineWidth: 3))
+                                    }
+                            }
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(hasOwnPhoto ? "Change photo" : "Choose photo")
                         if hasOwnPhoto {
                             Button("Remove Photo", role: .destructive) { photo = .remove }
                                 .font(.subheadline)
@@ -67,16 +78,13 @@ struct EditProfileSheet: View {
                 } header: {
                     Text("Name")
                 } footer: {
-                    Text("People in your shared folders see this name and photo next to the links you add. Your email is never shown.")
+                    Text("People in your shared folders see your name and photo.")
                 }
             }
             .listStyle(.insetGrouped)
             .navigationTitle("Edit Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     if isSaving {
                         ProgressView()
@@ -106,8 +114,8 @@ struct EditProfileSheet: View {
             } message: {
                 Text("Check your internet connection and try again.")
             }
-        }
-        .interactiveDismissDisabled(isSaving)
+            .navigationBarBackButtonHidden(isSaving)
+            .interactiveDismissDisabled(isSaving)
     }
 
     private func save() {

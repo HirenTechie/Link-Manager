@@ -64,7 +64,10 @@ struct OtherAccountLinksSheet: View {
 
     private func choose(addToAccount: Bool) {
         isWorking = true
-        Task { await sync.resolveOtherAccountLinks(addToAccount: addToAccount) }
+        Task {
+            await sync.resolveOtherAccountLinks(addToAccount: addToAccount)
+            isWorking = false
+        }
     }
 }
 

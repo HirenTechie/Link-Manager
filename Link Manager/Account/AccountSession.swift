@@ -19,8 +19,6 @@ nonisolated struct AccountUser: Equatable, Sendable {
         return email.hasSuffix("@privaterelay.appleid.com") ? "Hidden by Apple" : email
     }
 
-    var methodName: String { method == .apple ? "Apple" : "Google" }
-
     var signedInText: String {
         method == .apple ? "Signed in with Apple" : "Signed in with Google"
     }
@@ -78,7 +76,23 @@ final class AccountSession {
         self.defaults = defaults
         self.profiles = profiles
         self.user = backend.currentUser()
+        applyCachedProfile()
         if user != nil { Task { await loadProfile() } }
+    }
+
+    private func cacheKey(_ id: String, _ field: String) -> String { "account.profile.\(id).\(field)" }
+
+    /// Shows the last known name and photo straight away, so the avatar doesn't step through
+    /// the initial and the Google photo before your own photo arrives from the server.
+    private func applyCachedProfile() {
+        guard let id = user?.id else { return }
+        if let name = defaults.string(forKey: cacheKey(id, "name")), !name.isEmpty { user?.displayName = name }
+        user?.photoData = defaults.data(forKey: cacheKey(id, "photo"))
+    }
+
+    private func cacheProfile(name: String?, photo: Data?, userID id: String) {
+        defaults.set(name, forKey: cacheKey(id, "name"))
+        defaults.set(photo, forKey: cacheKey(id, "photo"))
     }
 
     /// Your own name and photo, if you've set them.
@@ -87,6 +101,7 @@ final class AccountSession {
               let profile = try? await profiles.load(userID: id), user?.id == id else { return }
         if let name = profile.name, !name.isEmpty { user?.displayName = name }
         user?.photoData = profile.photo
+        cacheProfile(name: user?.displayName, photo: profile.photo, userID: id)
     }
 
     /// Saves your name and photo to your account. Nothing changes here if it fails.
@@ -103,6 +118,7 @@ final class AccountSession {
         guard user?.id == current.id else { return }
         user?.displayName = trimmed
         user?.photoData = newPhoto
+        cacheProfile(name: trimmed, photo: newPhoto, userID: current.id)
     }
 
     /// "Last time you used Apple", so a returning person picks the same account.
@@ -125,6 +141,7 @@ final class AccountSession {
         do {
             let signedIn = try await backend.signIn(with: method)
             user = signedIn
+            applyCachedProfile()
             defaults.set(method.rawValue, forKey: Self.lastMethodKey)
             defaults.set(signedIn.id, forKey: Self.lastUserKey)
             await loadProfile()

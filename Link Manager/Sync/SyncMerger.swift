@@ -40,7 +40,8 @@ nonisolated enum SyncMerger {
     static func merge(local: [SyncLink], remote: [SyncLink],
                       localCategories: [SyncCategory] = [], remoteCategories: [SyncCategory] = []) -> Result {
         var categories: [String: SyncCategory] = [:]
-        for category in localCategories + remoteCategories where categories[category.key] == nil {
+        // Remote first, so the account's version (sortOrder, symbol, color) is the base.
+        for category in remoteCategories + localCategories where categories[category.key] == nil {
             categories[category.key] = category
         }
 

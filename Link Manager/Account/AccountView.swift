@@ -1,62 +1,6 @@
 import OSLog
 import SwiftUI
 
-/// Settings › your name (canvas: 3 · Account). Who you're signed in as, and Edit for your own
-/// name and photo. Sign Out is in Settings.
-struct AccountView: View {
-    @Environment(AccountSession.self) private var account
-    @State private var isEditing = false
-
-    var body: some View {
-        List {
-            if let user = account.user {
-                Section {
-                    VStack(spacing: 0) {
-                        AccountAvatar(user: user, size: 96)
-                        Text(user.displayName ?? "Your Account")
-                            .font(.system(size: 26, weight: .bold))
-                            .multilineTextAlignment(.center)
-                            .padding(.top, 14)
-                        if let email = user.emailText {
-                            Text(email)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .padding(.top, 3)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                }
-
-                Section {
-                    LabeledContent {
-                        Text(user.methodName)
-                    } label: {
-                        Label {
-                            Text("Sign-In")
-                        } icon: {
-                            SignInMethodIcon(method: user.method)
-                        }
-                    }
-                } footer: {
-                    Text("People in your shared folders see only your name, never your email.")
-                }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .navigationTitle("Account")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if account.user != nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Edit") { isEditing = true }
-                }
-            }
-        }
-        .sheet(isPresented: $isEditing) { EditProfileSheet() }
-    }
-}
-
 /// Sign Out, at the bottom of Settings. It asks first (canvas: 4a and 4): changes that haven't
 /// synced get a warning, then you choose whether this iPhone keeps your links. Removing them
 /// only clears this iPhone; they stay in your account.
@@ -192,43 +136,33 @@ enum AvatarPhoto {
     private static var images: [URL: UIImage] = [:]
     private static var loading: [URL: Task<UIImage?, Never>] = [:]
 
-    static func cached(_ url: URL) -> UIImage? { images[url] }
+    /// Also kept on disk, so the photo is there on the first frame after a relaunch.
+    static func cached(_ url: URL) -> UIImage? {
+        if let image = images[url] { return image }
+        guard let data = try? Data(contentsOf: diskURL(url)), let image = UIImage(data: data) else { return nil }
+        images[url] = image
+        return image
+    }
+
+    private static func diskURL(_ url: URL) -> URL {
+        let name = Data(url.absoluteString.utf8).base64EncodedString()
+            .replacingOccurrences(of: "/", with: "_").suffix(120)
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("avatar-\(name)")
+    }
 
     static func load(_ url: URL) async -> UIImage? {
         if let image = images[url] { return image }
         let task = loading[url] ?? Task {
-            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
-            return UIImage(data: data)
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let image = UIImage(data: data) else { return nil }
+            try? data.write(to: diskURL(url))
+            return image
         }
         loading[url] = task
         let image = await task.value
         loading[url] = nil
         if let image { images[url] = image }
         return image
-    }
-}
-
-/// The small logo tile on the Sign-In row: Google's colors on white, or Apple's on black.
-private struct SignInMethodIcon: View {
-    var method: SignInMethod
-
-    var body: some View {
-        Group {
-            if method == .google {
-                Image("GoogleLogo")
-                    .resizable()
-                    .frame(width: 17, height: 17)
-                    .frame(width: 29, height: 29)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color(.systemGray4), lineWidth: 0.5))
-            } else {
-                Image(systemName: "apple.logo")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 29, height: 29)
-                    .background(.black, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            }
-        }
-        .accessibilityHidden(true)
     }
 }

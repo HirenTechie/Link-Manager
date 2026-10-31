@@ -4,7 +4,7 @@ import SwiftUI
 /// (canvas: Settings and account, boards 1 and 2).
 ///
 /// Like the iOS Settings app, your account comes first: "Sign in" when signed out, you when
-/// signed in (opening Account). Sync follows while signed in, then General, then Sign Out.
+/// signed in (opening Edit Profile). Sync follows while signed in, then General, then Sign Out.
 struct SettingsView: View {
     private enum Route: Hashable { case account, shareHelp }
 
@@ -51,7 +51,7 @@ struct SettingsView: View {
             }
             .navigationDestination(for: Route.self) { route in
                 switch route {
-                case .account: AccountView()
+                case .account: EditProfileView()
                 case .shareHelp: ShareHelpList()
                 }
             }
