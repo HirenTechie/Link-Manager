@@ -203,7 +203,7 @@ on the canvas (`Easy*` boards), never from scratch in code.
 
 What was taken out: `Sharing/` (FolderRules, URLSafety), `SharingLogicTests`, the share and join
 sign-in routes in `AccountFlow`, and every "shared folders" line in the UI. The `feat/shared-folders`
-branch was deleted on this Mac (it still exists on GitHub unless the founder deletes it).
+branch was deleted here and on GitHub; the founder's zip is the only copy.
 
 Still on the server or in the repo: `firebase/firestore.rules` and the rules live on
 `link-manager-hiren` still contain `sharedFolders` / `invites` blocks. Nothing in the app uses them.
