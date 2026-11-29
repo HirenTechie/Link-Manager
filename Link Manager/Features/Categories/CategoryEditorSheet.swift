@@ -2,7 +2,7 @@ import CoreData
 import SwiftUI
 
 /// New category / Edit name and icon (canvas: New category). Live preview on top, then name,
-/// 12 colors and 18 symbols.
+/// 12 colors plus any color from the color well, and 18 symbols.
 struct CategoryEditorSheet: View {
     enum Mode {
         case create
@@ -17,7 +17,7 @@ struct CategoryEditorSheet: View {
     @FetchRequest(sortDescriptors: []) private var existing: FetchedResults<Category>
 
     @State private var name = ""
-    @State private var color: CategoryColor = .blue
+    @State private var tint: CategoryTint = .palette(.blue)
     @State private var symbol = "star.fill"
     @State private var didLoad = false
     @State private var saveFailed = false
@@ -30,16 +30,18 @@ struct CategoryEditorSheet: View {
             List {
                 Section {
                     VStack(spacing: 16) {
-                        CategoryIcon(symbol: symbol, color: color.color, size: 88)
+                        CategoryIcon(symbol: symbol, color: tint.color, size: 88)
                         TextField("Category name", text: $name)
                             .font(.title2.weight(.bold))
-                            .foregroundStyle(color.color)
+                            .foregroundStyle(tint.color)
                             .multilineTextAlignment(.center)
                             .padding(.vertical, 12)
                             .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .focused($nameFocused)
                             .submitLabel(.done)
-                            .onSubmit(save)
+                            // Done only puts the keyboard away so color and icon can still be picked;
+                            // saving belongs to the Save button in the toolbar.
+                            .onSubmit { nameFocused = false }
                     }
                     .padding(.vertical, 6)
                     .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
@@ -48,13 +50,13 @@ struct CategoryEditorSheet: View {
                 Section("Color") {
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(CategoryColor.allCases) { option in
-                            Button { color = option } label: {
+                            Button { tint = .palette(option) } label: {
                                 Circle()
                                     .fill(option.color)
                                     .frame(width: 34, height: 34)
                                     .padding(4)
                                     .overlay {
-                                        if option == color {
+                                        if tint == .palette(option) {
                                             Circle().strokeBorder(Color(.systemGray3), lineWidth: 3)
                                         }
                                     }
@@ -62,10 +64,21 @@ struct CategoryEditorSheet: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(option.displayName)
-                            .accessibilityAddTraits(option == color ? .isSelected : [])
+                            .accessibilityAddTraits(tint == .palette(option) ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 4)
+                    // Any other color, like Reminders: the system color well, no opacity.
+                    ColorPicker(selection: customColor, supportsOpacity: false) {
+                        HStack {
+                            Text("Custom color")
+                            if case .custom = tint {
+                                Spacer()
+                                Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
+                            }
+                        }
+                    }
+                    .accessibilityAddTraits(tint.paletteColor == nil ? .isSelected : [])
                 }
 
                 Section("Icon") {
@@ -94,6 +107,7 @@ struct CategoryEditorSheet: View {
                     .padding(.vertical, 4)
                 }
             }
+            .scrollIndicators(.hidden)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -124,11 +138,11 @@ struct CategoryEditorSheet: View {
         didLoad = true
         switch mode {
         case .create:
-            color = .suggested(avoiding: existing.map(\.categoryColor))
+            tint = .palette(.suggested(avoiding: existing.compactMap(\.tint.paletteColor)))
             nameFocused = true
         case .edit(let category):
             name = category.displayName
-            color = category.categoryColor
+            tint = category.tint
             symbol = CategorySymbol.all.contains(category.symbol) ? category.symbol : CategorySymbol.all[0]
         }
     }
@@ -140,16 +154,27 @@ struct CategoryEditorSheet: View {
         do {
             switch mode {
             case .create:
-                guard let created = try store.create(name: trimmed, symbol: symbol, color: color) else { return }
+                guard let created = try store.create(name: trimmed, symbol: symbol, tint: tint) else { return }
                 onSave(created)
             case .edit(let category):
-                try store.update(category, name: trimmed, symbol: symbol, color: color)
+                try store.update(category, name: trimmed, symbol: symbol, tint: tint)
                 onSave(category)
             }
             dismiss()
         } catch {
             context.rollback()
             saveFailed = true
+        }
+    }
+
+    /// The color well reads the current color and stores what's picked as "#RRGGBB".
+    private var customColor: Binding<Color> {
+        Binding {
+            tint.color
+        } set: { picked in
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            UIColor(picked).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+            tint = .custom(hex: CategoryTint.hex(red: red, green: green, blue: blue))
         }
     }
 

@@ -36,6 +36,8 @@ struct LinkManagerApp: App {
         WindowGroup {
             // No splash screen: the launch screen (Info.plist) uses the same background as Home.
             content
+                // No scroll bars anywhere (founder's call); this reaches every list, sheet and cover.
+                .scrollIndicators(.hidden)
                 .environment(\.managedObjectContext, persistenceController.container.viewContext)
                 .syncTriggers()
                 .environment(account)

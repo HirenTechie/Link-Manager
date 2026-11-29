@@ -29,6 +29,7 @@ struct CategoryChoiceList: View {
                 }
             }
         }
+        .scrollIndicators(.hidden)
         .sheet(isPresented: $isCreating) {
             CategoryEditorSheet(mode: .create) { created in
                 selection = .category(created)

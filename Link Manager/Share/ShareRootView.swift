@@ -17,6 +17,7 @@ struct ShareRootView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
             }
+            .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize)
             footerActions
         }
@@ -221,7 +222,7 @@ struct ShareRootView: View {
             Text(model.phase == .saved ? "Saved to" : "Saving…")
                 .font(.headline)
             HStack(spacing: 6) {
-                Circle().fill(model.choice.category?.categoryColor.color ?? .gray).frame(width: 8, height: 8)
+                Circle().fill(model.choice.category?.tint.color ?? .gray).frame(width: 8, height: 8)
                 Text(model.choice.category?.displayName ?? "Unsorted")
             }
             .font(.subheadline)

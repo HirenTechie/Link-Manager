@@ -3,3 +3,8 @@ graphify-out/
 *.xcuserstate
 xcuserdata/
 DerivedData/
+
+# Firebase config (secret) and CLI cache
+Link Manager/GoogleService-Info.plist
+firebase/.firebase/
+firebase/*-debug.log

@@ -23,7 +23,6 @@ struct OnboardingSignInView: View {
         ("checkmark.shield", "Backed up",
          "Your links and categories are saved to your account, so a new phone starts with all of them."),
         ("ipad.and.iphone", "On your iPhone and iPad", "Save on one device and find it on the other."),
-        ("person.2", "Share folders", "Invite friends and family to add links to a folder with you."),
     ]
 
     var body: some View {
@@ -64,13 +63,14 @@ struct OnboardingSignInView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .scrollIndicators(.hidden)
 
             VStack(spacing: 10) {
                 SignInButtons(onSignedIn: onDone)
                 Button("Not now", action: onDone)
                     .font(.headline)
                     .frame(minHeight: 44)
-                Text("One account for backup, your devices and shared folders. You can also sign in later in Settings.")
+                Text("One account for backup and all your devices. You can also sign in later in Settings.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

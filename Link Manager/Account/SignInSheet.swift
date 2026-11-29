@@ -114,7 +114,7 @@ struct SignInSheet: View {
             }
             .padding(.top, 18)
 
-            Text("One account for backup, your devices and shared folders. Others only ever see your name.")
+            Text("One account for backup and all your devices.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -128,27 +128,14 @@ struct SignInSheet: View {
         .presentationBackground(Color(.systemGroupedBackground))
     }
 
-    private var icon: String {
-        switch entry {
-        case .onboarding, .account: return "icloud.and.arrow.up"
-        case .shareFolder, .joinFolder: return "person.2"
-        }
-    }
+    private var icon: String { "icloud.and.arrow.up" }
 
     private var title: String {
         switch entry {
         case .onboarding: return "Keep your links everywhere"
         case .account: return "Sign in to sync your links"
-        case .shareFolder: return "Sign in to share this folder"
-        case .joinFolder: return "Sign in to join"
         }
     }
 
-    private var message: String {
-        switch entry {
-        case .onboarding, .account: return "Back up your links and see them on all your devices."
-        case .shareFolder: return "Sharing needs an account so people know who added each link."
-        case .joinFolder: return "Sign in once, then you’re in."
-        }
-    }
+    private var message: String { "Back up your links and see them on all your devices." }
 }

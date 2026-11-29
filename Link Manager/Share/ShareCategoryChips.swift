@@ -16,7 +16,7 @@ struct ShareCategoryChips: View {
         FlowLayout(spacing: 8) {
             chip(.unsorted, name: "Unsorted", dot: .gray)
             ForEach(categories) { category in
-                chip(.category(category), name: category.displayName, dot: category.categoryColor.color)
+                chip(.category(category), name: category.displayName, dot: category.tint.color)
             }
         }
     }

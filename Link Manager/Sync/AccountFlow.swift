@@ -40,11 +40,11 @@ nonisolated enum SignOutDecision {
 // MARK: - Signing in
 
 nonisolated enum SignInEntry: Sendable {
-    case onboarding, account, shareFolder, joinFolder
+    case onboarding, account
 }
 
 nonisolated enum SignInDestination: Equatable, Sendable {
-    case home, emptyHome, account, shareFolder, joinedFolder, joinRequestSent
+    case home, emptyHome, account
 }
 
 nonisolated enum SignInStep: Equatable, Sendable {
@@ -72,7 +72,6 @@ nonisolated struct SignInContext: Sendable {
     var lastUserID: String?
     var localLinkCount: Int
     var accountLinkCount: Int
-    var ownerApprovesNewPeople: Bool = false
 }
 
 /// The one sign-in sheet decides nothing about where to go next; this does.
@@ -109,8 +108,6 @@ nonisolated enum SignInRouter {
         case .onboarding:
             return context.accountLinkCount + context.localLinkCount == 0 ? .emptyHome : .home
         case .account: return .account
-        case .shareFolder: return .shareFolder
-        case .joinFolder: return context.ownerApprovesNewPeople ? .joinRequestSent : .joinedFolder
         }
     }
 }

@@ -77,10 +77,9 @@ struct EditProfileView: View {
                         }
                 } header: {
                     Text("Name")
-                } footer: {
-                    Text("People in your shared folders see your name and photo.")
                 }
             }
+            .scrollIndicators(.hidden)
             .listStyle(.insetGrouped)
             .navigationTitle("Edit Profile")
             .navigationBarTitleDisplayMode(.inline)

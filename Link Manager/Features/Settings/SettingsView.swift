@@ -41,6 +41,7 @@ struct SettingsView: View {
 
                 if account.user != nil { SignOutSection() }
             }
+            .scrollIndicators(.hidden)
             .listStyle(.insetGrouped)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

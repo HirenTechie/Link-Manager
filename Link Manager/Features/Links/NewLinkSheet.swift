@@ -51,6 +51,7 @@ struct NewLinkSheet: View {
                     Text("Paste several links at once and you'll choose which ones to save.")
                 }
             }
+            .scrollIndicators(.hidden)
             .navigationTitle("New link")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

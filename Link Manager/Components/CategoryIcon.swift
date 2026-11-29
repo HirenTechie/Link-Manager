@@ -18,7 +18,7 @@ struct CategoryIcon: View {
 
 extension CategoryIcon {
     init(category: Category, size: CGFloat = 30) {
-        self.init(symbol: category.symbol, color: category.categoryColor.color, size: size)
+        self.init(symbol: category.symbol, color: category.tint.color, size: size)
     }
 
     /// The gray icon for links that have no category.

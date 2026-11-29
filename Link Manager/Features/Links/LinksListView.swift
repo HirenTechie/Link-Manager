@@ -127,11 +127,11 @@ struct LinksListView: View {
                 categoryHeader(category)
             }
             if groupsByDay {
-                ForEach(LinkDay.sections(shown, date: \.creationDate), id: \.day) { section in
+                ForEach(LinkDay.sections(shown, date: \.creationDate), id: \.id) { section in
                     Section {
                         ForEach(section.items, id: \.objectID, content: row)
                     } header: {
-                        Text(section.day.title)
+                        Text(section.title)
                     }
                     .headerProminence(.increased)
                 }
@@ -142,7 +142,7 @@ struct LinksListView: View {
                     } header: {
                         HStack(spacing: 8) {
                             Circle()
-                                .fill(section.category?.categoryColor.color ?? .gray)
+                                .fill(section.category?.tint.color ?? .gray)
                                 .frame(width: 10, height: 10)
                                 .accessibilityHidden(true)
                             Text(section.title)
@@ -156,11 +156,15 @@ struct LinksListView: View {
                 }
             }
         }
+        .scrollIndicators(.hidden)
         .listStyle(.insetGrouped)
         .environment(\.editMode, $editMode)
         .overlay { emptyState(shownCount: shown.count) }
         .navigationTitle(isSelecting ? "\(selection.count) selected" : (scopeCategory == nil ? title : ""))
-        .navigationBarTitleDisplayMode(isSelecting || scopeCategory != nil ? .inline : .large)
+        // Select mode (canvas: Select links): the count is the large title and Back steps aside for
+        // Select All, so the top bar is just Select All and Done.
+        .navigationBarTitleDisplayMode(isSelecting || scopeCategory == nil ? .large : .inline)
+        .navigationBarBackButtonHidden(isSelecting)
         .searchable(text: $search, prompt: searchPrompt)
         // One toolbar for both modes, so iOS morphs the buttons when selection turns on or off
         // instead of removing one set and inserting another.
@@ -264,25 +268,37 @@ struct LinksListView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Button("Done", role: .confirm, action: exitSelection)
         }
-        ToolbarItemGroup(placement: .bottomBar) {
-            selectionActions
-        }
-    }
-
-    @ViewBuilder
-    private var selectionActions: some View {
-        let picked = selectedLinks
-        let allFavorite = !picked.isEmpty && picked.allSatisfy(\.isFavorite)
-        Button { setFavorite(picked, to: !allFavorite) } label: {
-            Label(allFavorite ? "Unfavorite" : "Favorite", systemImage: allFavorite ? "heart.slash" : "heart")
-        }
-        .disabled(picked.isEmpty)
-        Spacer()
-        Button { moving = MoveRequest(links: picked) } label: { Label("Move", systemImage: "folder") }
+        // Same layout as Link detail: a side action on each edge in its own glass circle, and Move
+        // in the middle with its name, in the same plain glass (the founder wants no blue here).
+        ToolbarItem(placement: .bottomBar) {
+            let picked = selectedLinks
+            let allFavorite = !picked.isEmpty && picked.allSatisfy(\.isFavorite)
+            Button { setFavorite(picked, to: !allFavorite) } label: {
+                Label(allFavorite ? "Unfavorite" : "Favorite", systemImage: allFavorite ? "heart.slash" : "heart")
+            }
             .disabled(picked.isEmpty)
-        Spacer()
-        Button(role: .destructive) { pendingDelete = picked } label: { Label("Delete", systemImage: "trash") }
-            .disabled(picked.isEmpty)
+        }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            Button { moving = MoveRequest(links: selectedLinks) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "folder")
+                    Text("Move")
+                }
+                .font(.headline)
+                .padding(.horizontal, 14)
+            }
+            .accessibilityLabel("Move")
+            .disabled(selection.isEmpty)
+        }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            Button(role: .destructive) { pendingDelete = selectedLinks } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .tint(.red)
+            .disabled(selection.isEmpty)
+        }
     }
 
     @ToolbarContentBuilder

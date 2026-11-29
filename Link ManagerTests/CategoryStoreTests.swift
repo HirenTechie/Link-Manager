@@ -120,3 +120,49 @@ struct CategoryStoreTests {
         #expect(made.categoryColor == .pink)
     }
 }
+
+// A category color is a palette name ("orange") or, picked with the color well, a hex code.
+@MainActor
+struct CategoryTintTests {
+    let env = TestStore()
+    var store: CategoryStore { CategoryStore(context: env.context) }
+
+    @Test func paletteNamesStayPaletteColors() {
+        #expect(CategoryTint(stored: "orange") == .palette(.orange))
+        #expect(CategoryTint.palette(.orange).stored == "orange")
+    }
+
+    @Test func hexCodesAreCustomColorsInOneSpelling() {
+        #expect(CategoryTint(stored: "#ff6b35") == .custom(hex: "#FF6B35"))
+        #expect(CategoryTint(stored: "#FF6B35").stored == "#FF6B35")
+    }
+
+    @Test func anythingElseFallsBackToBlue() {
+        for bad in [nil, "", "#12", "#GGGGGG", "zzz", "FF6B35"] as [String?] {
+            #expect(CategoryTint(stored: bad) == .palette(.fallback))
+        }
+    }
+
+    @Test func colorComponentsBecomeHex() {
+        #expect(CategoryTint.hex(red: 1, green: 107.0 / 255, blue: 53.0 / 255) == "#FF6B35")
+        #expect(CategoryTint.hex(red: -0.2, green: 1.3, blue: 0) == "#00FF00") // clamped (wide-gamut picks)
+    }
+
+    @Test func hexGivesBackItsComponents() throws {
+        let parts = try #require(CategoryTint.components(hex: "#FF6B35"))
+        #expect(parts.red == 1 && abs(parts.green - 107.0 / 255) < 0.0001 && abs(parts.blue - 53.0 / 255) < 0.0001)
+    }
+
+    @Test func aCustomColorIsSavedAndSyncsAsText() throws {
+        let made = try #require(try store.create(name: "Gym", symbol: "dumbbell.fill", tint: .custom(hex: "#FF6B35")))
+        #expect(made.colorName == "#FF6B35")
+        #expect(made.tint == .custom(hex: "#FF6B35"))
+        try store.update(made, name: "Gym", symbol: "dumbbell.fill", tint: .palette(.green))
+        #expect(made.colorName == "green")
+    }
+
+    @Test func suggestingColorsIgnoresCustomOnes() {
+        #expect(CategoryTint.custom(hex: "#FF6B35").paletteColor == nil)
+        #expect(CategoryTint.palette(.mint).paletteColor == .mint)
+    }
+}

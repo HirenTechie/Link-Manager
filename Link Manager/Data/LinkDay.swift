@@ -25,19 +25,52 @@ nonisolated enum LinkDay: Int, CaseIterable, Comparable, Sendable {
         return .earlier
     }
 
-    /// Groups `items` (already sorted) into sections, keeping their order inside each section
-    /// and leaving out empty sections.
+    /// Groups `items` (already sorted) into one section per calendar day: "Today", "Yesterday",
+    /// then the date ("27 May", or "27 May 2025" in another year). Sections follow the order of
+    /// `items`, so oldest-first sorting puts the oldest day first. Links with no date go last.
     static func sections<Item>(
-        _ items: [Item], date: (Item) -> Date?, now: Date = Date(), calendar: Calendar = .current
-    ) -> [(day: LinkDay, items: [Item])] {
-        var buckets: [LinkDay: [Item]] = [:]
+        _ items: [Item], date: (Item) -> Date?, now: Date = Date(), calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> [LinkDaySection<Item>] {
+        var order: [Date] = []
+        var buckets: [Date: [Item]] = [:]
+        var undated: [Item] = []
         for item in items {
-            buckets[day(for: date(item), now: now, calendar: calendar), default: []].append(item)
+            guard let when = date(item) else { undated.append(item); continue }
+            let day = calendar.startOfDay(for: when)
+            if buckets[day] == nil { order.append(day) }
+            buckets[day, default: []].append(item)
         }
-        return LinkDay.allCases.compactMap { day in
-            buckets[day].map { (day, $0) }
+        var result = order.map { day in
+            LinkDaySection(id: "\(day.timeIntervalSince1970)",
+                           title: title(for: day, now: now, calendar: calendar, locale: locale),
+                           items: buckets[day] ?? [])
         }
+        if !undated.isEmpty { result.append(LinkDaySection(id: "undated", title: "Earlier", items: undated)) }
+        return result
+    }
+
+    /// "Today", "Yesterday", "27 May", or "27 May 2025" when it isn't this year.
+    static func title(for day: Date, now: Date, calendar: Calendar, locale: Locale) -> String {
+        switch self.day(for: day, now: now, calendar: calendar) {
+        case .today: return LinkDay.today.title
+        case .yesterday: return LinkDay.yesterday.title
+        default: break
+        }
+        var style = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar,
+                                     timeZone: calendar.timeZone).day().month(.abbreviated)
+        if !calendar.isDate(day, equalTo: now, toGranularity: .year) { style = style.year() }
+        return day.formatted(style)
     }
 
     static func < (lhs: LinkDay, rhs: LinkDay) -> Bool { lhs.rawValue < rhs.rawValue }
 }
+
+/// One day's links on Home (canvas: day sections).
+nonisolated struct LinkDaySection<Item> {
+    let id: String
+    let title: String
+    let items: [Item]
+}
+
+extension LinkDaySection: Sendable where Item: Sendable {}

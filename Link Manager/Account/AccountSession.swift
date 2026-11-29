@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Who is signed in. Others in a shared folder only ever see `displayName`.
+/// Who is signed in.
 nonisolated struct AccountUser: Equatable, Sendable {
     var id: String
     var displayName: String?
@@ -53,8 +53,8 @@ protocol AuthBackend: AnyObject {
     func signOut() throws
 }
 
-/// The one account behind backup, devices and shared folders. Every sign-in entry point
-/// (onboarding, Account, Share, Join) goes through here.
+/// The one account behind backup and devices. Every sign-in entry point
+/// (onboarding, Account) goes through here.
 @MainActor
 @Observable
 final class AccountSession {

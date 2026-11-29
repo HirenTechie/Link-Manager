@@ -3,7 +3,7 @@ import Foundation
 import UIKit
 
 /// The name and photo you chose for yourself. They replace the ones from Google or Apple, and
-/// people in shared folders see them. The photo is a 150 × 150 JPEG, small enough to live in
+/// the Account screen shows them. The photo is a 150 × 150 JPEG, small enough to live in
 /// your own Firestore document (`users/{uid}`), so it needs no separate file storage.
 nonisolated struct UserProfile: Equatable, Sendable {
     var name: String?

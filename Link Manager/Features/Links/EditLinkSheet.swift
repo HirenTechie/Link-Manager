@@ -76,6 +76,7 @@ struct EditLinkSheet: View {
                         .frame(maxWidth: .infinity)
                 }
             }
+            .scrollIndicators(.hidden)
             .navigationTitle("Edit link")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -114,7 +115,7 @@ struct EditLinkSheet: View {
     }
 
     private var choiceName: String { choice?.category?.displayName ?? "Unsorted" }
-    private var choiceColor: Color { choice?.category?.categoryColor.color ?? .gray }
+    private var choiceColor: Color { choice?.category?.tint.color ?? .gray }
 
     private func load() {
         guard !didLoad else { return }

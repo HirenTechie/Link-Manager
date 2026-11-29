@@ -61,6 +61,7 @@ struct WelcomeView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .scrollIndicators(.hidden)
 
             VStack(spacing: 14) {
                 Button("How to save from other apps") { isShowingHelp = true }
@@ -128,6 +129,7 @@ struct ShareHelpList: View {
                 }
             }
         }
+        .scrollIndicators(.hidden)
         .navigationTitle("Save from Other Apps")
         .navigationBarTitleDisplayMode(.inline)
     }

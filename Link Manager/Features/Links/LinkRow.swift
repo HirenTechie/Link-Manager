@@ -45,7 +45,7 @@ struct LinkRow: View {
                 .lineLimit(1)
         } else if let category = link.category {
             HStack(spacing: 5) {
-                Circle().fill(category.categoryColor.color).frame(width: 8, height: 8)
+                Circle().fill(category.tint.color).frame(width: 8, height: 8)
                 Text(subtitleText(category.displayName))
                     .foregroundStyle(.secondary)
             }

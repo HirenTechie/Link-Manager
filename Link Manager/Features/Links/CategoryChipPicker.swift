@@ -17,13 +17,16 @@ struct CategoryChipPicker: View {
         FlowLayout(spacing: 8) {
             chip(.unsorted, name: "Unsorted", dot: .gray)
             ForEach(categories) { category in
-                chip(.category(category), name: category.displayName, dot: category.categoryColor.color)
+                chip(.category(category), name: category.displayName, dot: category.tint.color)
             }
             Button {
                 isCreating = true
             } label: {
-                Label("New", systemImage: "plus")
-                    .labelStyle(.titleAndIcon)
+                // Same 6 pt gap as the dot and name in the other chips; a Label leaves a wide one.
+                HStack(spacing: 6) {
+                    Image(systemName: "plus").fontWeight(.semibold)
+                    Text("New")
+                }
                     .font(.subheadline)
                     .foregroundStyle(.tint)
                     .padding(.horizontal, 14)

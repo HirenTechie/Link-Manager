@@ -61,12 +61,42 @@ struct LinkDayTests {
         #expect(LinkDay.day(for: lateLastNight, now: now, calendar: utc) == .today)
     }
 
+    let india = Locale(identifier: "en_IN")
+
+    func sections(_ items: [Date?], now: Date) -> [LinkDaySection<Date?>] {
+        LinkDay.sections(items, date: { $0 }, now: now, calendar: calendar, locale: india)
+    }
+
     @Test func sectionsKeepOrderAndSkipEmptyDays() {
         let now = date(22, 12)
-        let items = [date(22, 11), date(22, 9), date(18, 10), date(1, 10)]
-        let sections = LinkDay.sections(items, date: { $0 }, now: now, calendar: calendar)
-        #expect(sections.map(\.day) == [.today, .thisWeek, .earlier])
-        #expect(sections[0].items == [date(22, 11), date(22, 9)])
+        let result = sections([date(22, 11), date(22, 9), date(18, 10), date(1, 10)], now: now)
+        #expect(result.map(\.title) == ["Today", "18 Oct", "1 Oct"])
+        #expect(result[0].items == [date(22, 11), date(22, 9)])
+    }
+
+    // The founder asked for dates after Yesterday, not "This week" and "Earlier".
+    @Test func everyOlderDayGetsItsOwnDate() {
+        let now = date(22, 12)
+        let result = sections([date(22, 8), date(21, 23), date(20, 10), date(20, 9), date(16, 10)], now: now)
+        #expect(result.map(\.title) == ["Today", "Yesterday", "20 Oct", "16 Oct"])
+        #expect(result[2].items.count == 2)
+    }
+
+    @Test func anotherYearShowsTheYear() {
+        let now = date(22, 12)
+        let lastYear = calendar.date(from: DateComponents(year: 2025, month: 12, day: 31, hour: 10))!
+        #expect(sections([lastYear], now: now).map(\.title) == ["31 Dec 2025"])
+    }
+
+    @Test func oldestFirstSortGivesOldestDayFirst() {
+        let now = date(22, 12)
+        #expect(sections([date(16, 10), date(21, 9), date(22, 8)], now: now).map(\.title)
+                == ["16 Oct", "Yesterday", "Today"])
+    }
+
+    @Test func linksWithoutADateGoLast() {
+        let now = date(22, 12)
+        #expect(sections([nil, date(22, 8)], now: now).map(\.title) == ["Today", "Earlier"])
     }
 }
 

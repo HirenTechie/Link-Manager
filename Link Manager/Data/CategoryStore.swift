@@ -37,19 +37,30 @@ final class CategoryStore {
     /// Returns nil when the name is blank.
     @discardableResult
     func create(name: String, symbol: String, color: CategoryColor) throws -> Category? {
+        try create(name: name, symbol: symbol, tint: .palette(color))
+    }
+
+    /// Returns nil when the name is blank.
+    @discardableResult
+    func create(name: String, symbol: String, tint: CategoryTint) throws -> Category? {
         let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return nil }
-        let category = makeCategory(name: cleaned, symbol: symbol, color: color, builtInKey: nil)
+        let category = makeCategory(name: cleaned, symbol: symbol, color: .fallback, builtInKey: nil)
+        category.colorName = tint.stored
         try save()
         return category
     }
 
     func update(_ category: Category, name: String, symbol: String, color: CategoryColor) throws {
+        try update(category, name: name, symbol: symbol, tint: .palette(color))
+    }
+
+    func update(_ category: Category, name: String, symbol: String, tint: CategoryTint) throws {
         let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return }
         category.name = cleaned
         category.symbolName = symbol
-        category.colorName = color.rawValue
+        category.colorName = tint.stored
         try save()
     }
 

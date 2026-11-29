@@ -118,6 +118,7 @@ struct CategoriesView: View {
                 .headerProminence(.increased)
             }
         }
+        .scrollIndicators(.hidden)
         .listStyle(.insetGrouped)
         .environment(\.editMode, $editMode)
         .navigationTitle("Categories")

@@ -48,6 +48,7 @@ struct LinkDetailView: View {
             .padding(.top, 12)
             .padding(.bottom, 24)
         }
+        .scrollIndicators(.hidden)
         .background(Color(.systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBar()
@@ -87,7 +88,7 @@ struct LinkDetailView: View {
                 HStack(spacing: 10) {
                     Text("Category").foregroundStyle(.primary)
                     Spacer()
-                    Circle().fill(link.category?.categoryColor.color ?? .gray).frame(width: 8, height: 8)
+                    Circle().fill(link.category?.tint.color ?? .gray).frame(width: 8, height: 8)
                     Text(link.category?.displayName ?? "Unsorted").foregroundStyle(.secondary)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))

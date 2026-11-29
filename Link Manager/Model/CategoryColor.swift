@@ -36,6 +36,57 @@ nonisolated enum CategoryColor: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// A category's color: one of the 12 palette colors, or any color from the color well, kept as
+/// "#RRGGBB". Both live in `Category.colorName` as text, so sync needs no new field; an older
+/// app that doesn't know a hex code shows the fallback blue.
+nonisolated enum CategoryTint: Hashable, Sendable {
+    case palette(CategoryColor)
+    case custom(hex: String)
+
+    init(stored: String?) {
+        if let stored, let named = CategoryColor(rawValue: stored) {
+            self = .palette(named)
+        } else if let stored, Self.components(hex: stored) != nil {
+            self = .custom(hex: stored.uppercased())
+        } else {
+            self = .palette(.fallback)
+        }
+    }
+
+    /// What goes into `Category.colorName`.
+    var stored: String {
+        switch self {
+        case .palette(let named): named.rawValue
+        case .custom(let hex): hex
+        }
+    }
+
+    var paletteColor: CategoryColor? {
+        if case .palette(let named) = self { named } else { nil }
+    }
+
+    var color: Color {
+        switch self {
+        case .palette(let named): return named.color
+        case .custom(let hex):
+            guard let parts = Self.components(hex: hex) else { return CategoryColor.fallback.color }
+            return Color(red: parts.red, green: parts.green, blue: parts.blue)
+        }
+    }
+
+    /// "#RRGGBB" from 0...1 components. Wide-gamut picks can fall outside 0...1, so they're clamped.
+    static func hex(red: Double, green: Double, blue: Double) -> String {
+        func byte(_ value: Double) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(red), byte(green), byte(blue))
+    }
+
+    /// The 0...1 components of "#RRGGBB", or nil for anything else.
+    static func components(hex: String) -> (red: Double, green: Double, blue: Double)? {
+        guard hex.count == 7, hex.first == "#", let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        return (Double((value >> 16) & 0xFF) / 255, Double((value >> 8) & 0xFF) / 255, Double(value & 0xFF) / 255)
+    }
+}
+
 /// SF Symbols offered in the New category sheet, in grid order.
 nonisolated enum CategorySymbol {
     static let all: [String] = [
@@ -75,7 +126,9 @@ nonisolated struct BuiltInCategory: Identifiable, Equatable, Sendable {
 }
 
 extension Category {
-    var categoryColor: CategoryColor { colorName.flatMap(CategoryColor.init(rawValue:)) ?? .fallback }
+    var tint: CategoryTint { CategoryTint(stored: colorName) }
+    /// The palette color, or the fallback for a custom one (used to suggest a color for a new category).
+    var categoryColor: CategoryColor { tint.paletteColor ?? .fallback }
     var symbol: String { symbolName ?? CategorySymbol.fallback }
     var displayName: String { name ?? "" }
     var linkCount: Int { contents?.count ?? 0 }

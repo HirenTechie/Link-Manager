@@ -23,7 +23,9 @@ final class ShareViewController: UIViewController {
         )
 
         let host = UIHostingController(
-            rootView: ShareRootView(model: model).environment(\.managedObjectContext, context)
+            rootView: ShareRootView(model: model)
+                .scrollIndicators(.hidden)
+                .environment(\.managedObjectContext, context)
         )
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false

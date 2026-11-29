@@ -45,10 +45,9 @@ struct SignOutDecisionTests {
 @MainActor
 struct SignInRouterTests {
     func steps(_ entry: SignInEntry, user: String = "hiren", lastUser: String? = nil,
-               local: Int = 0, account: Int = 10, ownerApproves: Bool = false) -> [SignInStep] {
+               local: Int = 0, account: Int = 10) -> [SignInStep] {
         SignInRouter.steps(for: SignInContext(entry: entry, userID: user, lastUserID: lastUser,
-                                              localLinkCount: local, accountLinkCount: account,
-                                              ownerApprovesNewPeople: ownerApproves))
+                                              localLinkCount: local, accountLinkCount: account))
     }
 
     @Test func onboardingGetsLinksThenHome() {
@@ -59,15 +58,8 @@ struct SignInRouterTests {
         #expect(steps(.onboarding, account: 0) == [.gettingYourLinks, .done(.emptyHome)])
     }
 
-    @Test(arguments: [(SignInEntry.account, SignInDestination.account),
-                      (.shareFolder, .shareFolder),
-                      (.joinFolder, .joinedFolder)])
-    func laterSignInSyncsThenReturns(entry: SignInEntry, destination: SignInDestination) {
-        #expect(steps(entry) == [.syncing, .done(destination)])
-    }
-
-    @Test func joinWithOwnerApprovalSendsRequest() {
-        #expect(steps(.joinFolder, ownerApproves: true) == [.syncing, .done(.joinRequestSent)])
+    @Test func laterSignInSyncsThenReturnsToAccount() {
+        #expect(steps(.account) == [.syncing, .done(.account)])
     }
 
     @Test func someoneElsesLinksAreAskedAboutFirst() {
