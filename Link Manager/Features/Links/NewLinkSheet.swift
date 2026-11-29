@@ -17,6 +17,11 @@ struct NewLinkSheet: View {
     @State private var saveFailed = false
     @State private var didLoad = false
     @FocusState private var linkFocused: Bool
+    /// Canvas: AI category suggestion. A tap on a chip always wins over a later suggestion.
+    @State private var suggestion: Category?
+    @State private var suggestionStatus: SuggestionStatus = .lastUsed
+    @State private var didPick = false
+    @State private var suggester = CategorySuggestionService()
 
     /// What the single-link preview card shows.
     private enum Preview {
@@ -37,9 +42,17 @@ struct NewLinkSheet: View {
                 if urls.count == 1 { previewSection }
                 if urls.count > 1 { foundSection }
 
-                Section("Category") {
-                    CategoryChipPicker(selection: $choice)
+                Section {
+                    CategoryChipPicker(selection: pickBinding, suggested: suggestion)
                         .padding(.vertical, 4)
+                        .animation(.smooth(duration: 0.35), value: choice)
+                } header: {
+                    HStack {
+                        Text("Category")
+                        Spacer()
+                        if urls.count == 1 { SuggestionStatusLabel(status: suggestionStatus) }
+                    }
+                    .animation(.smooth(duration: 0.35), value: suggestionStatus)
                 }
 
                 Section {
@@ -193,6 +206,8 @@ struct NewLinkSheet: View {
     private func loadPreview() async {
         guard urls.count == 1, let url = urls.first else {
             preview = .none
+            suggestion = nil
+            if !didPick { suggestionStatus = .lastUsed }
             return
         }
         preview = .loading
@@ -203,9 +218,43 @@ struct NewLinkSheet: View {
             let metadata = try await MetadataService.shared.fetchMetadata(for: url)
             guard !Task.isCancelled else { return }
             preview = .ready(title: metadata.title, imageData: metadata.imageData, resolved: metadata.url)
+            await suggestCategory(for: url, title: metadata.title)
         } catch {
             guard !Task.isCancelled else { return }
             preview = .failed
+            await suggestCategory(for: url, title: nil)
+        }
+    }
+
+    /// Chip taps go through here so a suggestion arriving later never moves your choice.
+    private var pickBinding: Binding<CategoryChoice?> {
+        Binding {
+            choice
+        } set: { newChoice in
+            didPick = true
+            choice = newChoice
+            suggestionStatus = SuggestionStatus.afterPick(newChoice?.category, suggestion: suggestion, current: suggestionStatus)
+        }
+    }
+
+    /// Runs once the preview has the title, for one link at a time.
+    private func suggestCategory(for url: URL, title: String?) async {
+        suggestion = nil
+        guard CategorySuggester.shouldSuggest(enabled: suggester.isEnabled, linkCount: urls.count) else {
+            suggestionStatus = didPick ? .changed : .lastUsed
+            return
+        }
+        suggestionStatus = .suggesting
+        let found = await suggester.suggest(for: url, title: title, in: context)
+        guard !Task.isCancelled, urls.first == url else { return }
+        suggestion = found
+        if let found, !didPick {
+            choice = .category(found)
+            suggestionStatus = .suggested
+        } else if let found {
+            suggestionStatus = choice?.category == found ? .suggested : .changed
+        } else {
+            suggestionStatus = didPick ? .changed : .lastUsed
         }
     }
 

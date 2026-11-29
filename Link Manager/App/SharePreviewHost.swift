@@ -7,6 +7,8 @@ import SwiftUI
 ///   -previewShareLinks 3     how many links were shared (default 1)
 ///   -previewShareFail        start on "No link found"
 ///   -previewShareSaveFails   make saving fail once
+///   -previewShareSuggest Recipes   suggest that category after a moment, as Apple Intelligence
+///                                  would (the Simulator has no model unless the Mac has it on)
 struct SharePreviewHost: View {
     @StateObject private var model: ShareModel
 
@@ -23,17 +25,29 @@ struct SharePreviewHost: View {
             "https://www.myntra.com/running-shoes",
         ]
         let urls = fail ? [] : samples.prefix(max(1, count)).compactMap(URL.init(string:))
+        let suggestName = args.firstIndex(of: "-previewShareSuggest").flatMap { args[safe: $0 + 1] }
         _model = StateObject(wrappedValue: ShareModel(
             context: context,
             closeDelay: .seconds(60),
             loader: { (Array(urls), fail ? nil : "Morning stretch routine for back pain") },
             finish: {},
-            cancel: {}
+            cancel: {},
+            suggester: suggestName.map(PreviewSuggester.init(name:))
         ))
     }
 
     var body: some View {
         ShareRootView(model: model)
+    }
+}
+
+/// Answers with one named category after a short wait, like the real suggestion would.
+private struct PreviewSuggester: CategorySuggesting {
+    let name: String
+    var isEnabled: Bool { true }
+    func suggest(for url: URL, title: String?, in context: NSManagedObjectContext) async -> Category? {
+        try? await Task.sleep(for: .milliseconds(1200))
+        return CategoryStore(context: context).orderedCategories().first { $0.displayName == name }
     }
 }
 
