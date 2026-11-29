@@ -82,13 +82,12 @@ struct CategoriesView: View {
                     pendingDelete = offsets.first.map { categories[$0] }
                 }
             } header: {
-                if !isEditing { Text("My categories") }
+                if !isEditing { Text("My categories").listSectionTitle() }
             } footer: {
                 if isEditing {
                     Text("Drag to reorder. When you delete a category, you choose what happens to its links.")
                 }
             }
-            .headerProminence(.increased)
 
             if isEditing && !suggested.isEmpty {
                 Section {
@@ -113,9 +112,8 @@ struct CategoriesView: View {
                         .accessibilityLabel("Add \(item.name)")
                     }
                 } header: {
-                    Text("Suggested")
+                    Text("Suggested").listSectionTitle()
                 }
-                .headerProminence(.increased)
             }
         }
         .scrollIndicators(.hidden)

@@ -131,9 +131,8 @@ struct LinksListView: View {
                     Section {
                         ForEach(section.items, id: \.objectID, content: row)
                     } header: {
-                        Text(section.title)
+                        Text(section.title).listSectionTitle()
                     }
-                    .headerProminence(.increased)
                 }
             } else if groupsByCategory {
                 ForEach(LinkCategorySections.sections(shown)) { section in
@@ -147,8 +146,8 @@ struct LinksListView: View {
                                 .accessibilityHidden(true)
                             Text(section.title)
                         }
+                        .listSectionTitle()
                     }
-                    .headerProminence(.increased)
                 }
             } else {
                 Section {

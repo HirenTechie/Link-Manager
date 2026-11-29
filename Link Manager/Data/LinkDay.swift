@@ -26,7 +26,7 @@ nonisolated enum LinkDay: Int, CaseIterable, Comparable, Sendable {
     }
 
     /// Groups `items` (already sorted) into one section per calendar day: "Today", "Yesterday",
-    /// then the date ("27 May", or "27 May 2025" in another year). Sections follow the order of
+    /// the weekday this week ("Thu"), then the date ("27 May", or "27 May 2025" in another year). Sections follow the order of
     /// `items`, so oldest-first sorting puts the oldest day first. Links with no date go last.
     static func sections<Item>(
         _ items: [Item], date: (Item) -> Date?, now: Date = Date(), calendar: Calendar = .current,
@@ -50,15 +50,18 @@ nonisolated enum LinkDay: Int, CaseIterable, Comparable, Sendable {
         return result
     }
 
-    /// "Today", "Yesterday", "27 May", or "27 May 2025" when it isn't this year.
+    /// "Today", "Yesterday", the weekday within the last week ("Thu"), then "27 May", or
+    /// "27 May 2025" when it isn't this year. Same words as the time on the rows.
     static func title(for day: Date, now: Date, calendar: Calendar, locale: Locale) -> String {
+        let base = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar,
+                                    timeZone: calendar.timeZone)
         switch self.day(for: day, now: now, calendar: calendar) {
         case .today: return LinkDay.today.title
         case .yesterday: return LinkDay.yesterday.title
-        default: break
+        case .thisWeek: return day.formatted(base.weekday(.abbreviated))
+        case .earlier: break
         }
-        var style = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar,
-                                     timeZone: calendar.timeZone).day().month(.abbreviated)
+        var style = base.day().month(.abbreviated)
         if !calendar.isDate(day, equalTo: now, toGranularity: .year) { style = style.year() }
         return day.formatted(style)
     }

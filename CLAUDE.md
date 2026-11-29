@@ -15,8 +15,8 @@ An iPhone app for saving web links into categories, then finding them again.
   one or many links).
 - **Organize** into user-managed categories (color + SF Symbol). A link with no category is
   **Unsorted** (`category == nil`, not a row). Favorites are separate from categories.
-- **Find** with search, sort, day sections (Today / Yesterday / then one per date, "27 May", year added for older years;
-  `LinkDay.sections`).
+- **Find** with search, sort, day sections (Today / Yesterday / weekday this week "Thu" / then the date "27 May", year added
+  for older years; `LinkDay.sections`).
 - **Account (optional)**: Sign in with Apple or Google (Firebase Auth). Signed in, links and
   categories sync between the person's own devices through Firestore.
 - **No shared folders.** They were built, then removed from the app on 2026-11-29 by the
@@ -232,7 +232,7 @@ The live project also has 3 old test folders. Remove these only with the founder
   `.scrollIndicators(.hidden)` right after it; the app and extension roots set it too, but a sheet
   opened from another sheet doesn't inherit it, so add it on each new scroll view.
 - `List(.insetGrouped)`, `.searchable`, `.refreshable` (refresh + `sync.syncNow()`, at least
-  0.6 s so the spinner settles), `.headerProminence(.increased)` section headers,
+  0.6 s so the spinner settles), `.listSectionTitle()` section headers (headline size; the founder found `.increased` too large),
   `ContentUnavailableView` for every empty state.
 - **Row interactions (Menus board order):** leading full swipe = Favorite; trailing = Delete
   (destructive, last in reading order) + Move (blue); context menu = Open, Copy Link, Share |

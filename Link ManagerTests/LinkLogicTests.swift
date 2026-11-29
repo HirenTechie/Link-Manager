@@ -70,15 +70,16 @@ struct LinkDayTests {
     @Test func sectionsKeepOrderAndSkipEmptyDays() {
         let now = date(22, 12)
         let result = sections([date(22, 11), date(22, 9), date(18, 10), date(1, 10)], now: now)
-        #expect(result.map(\.title) == ["Today", "18 Oct", "1 Oct"])
+        #expect(result.map(\.title) == ["Today", "Sun", "1 Oct"])
         #expect(result[0].items == [date(22, 11), date(22, 9)])
     }
 
-    // The founder asked for dates after Yesterday, not "This week" and "Earlier".
-    @Test func everyOlderDayGetsItsOwnDate() {
+    // The founder's choice: one section per day, titled like the row times they liked
+    // ("Thu", "Wed", "Nov 17"), not "This week" and "Earlier". 22 Oct 2026 is a Thursday.
+    @Test func thisWeekShowsTheWeekdayThenTheDate() {
         let now = date(22, 12)
-        let result = sections([date(22, 8), date(21, 23), date(20, 10), date(20, 9), date(16, 10)], now: now)
-        #expect(result.map(\.title) == ["Today", "Yesterday", "20 Oct", "16 Oct"])
+        let result = sections([date(22, 8), date(21, 23), date(20, 10), date(20, 9), date(16, 10), date(15, 10)], now: now)
+        #expect(result.map(\.title) == ["Today", "Yesterday", "Tue", "Fri", "15 Oct"])
         #expect(result[2].items.count == 2)
     }
 
@@ -91,7 +92,7 @@ struct LinkDayTests {
     @Test func oldestFirstSortGivesOldestDayFirst() {
         let now = date(22, 12)
         #expect(sections([date(16, 10), date(21, 9), date(22, 8)], now: now).map(\.title)
-                == ["16 Oct", "Yesterday", "Today"])
+                == ["Fri", "Yesterday", "Today"])
     }
 
     @Test func linksWithoutADateGoLast() {
