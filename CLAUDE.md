@@ -21,10 +21,6 @@ An iPhone app for saving web links into categories, then finding them again.
   categories sync between the person's own devices through Firestore.
 - **No shared folders.** They were built, then removed from the app on 2026-11-29 by the
   founder's decision (see §7). Don't add sharing back unless the founder asks.
-- **AI category suggestion**: when one link is saved (Share sheet or New link), one of the person's
-  own categories is picked for it: their habit for that site first (3+ saves, 80% the same), then
-  Apple Intelligence on-device reading the title (Foundation Models, 1.5 s limit), else last used.
-  A tap always wins; Settings › Saving › Suggest Categories turns it off. (canvas: `AISuggest*`)
 - **Lock with Face ID**, appearance (System / Light / Dark), profile name + photo.
 
 Founder rules that apply to every change:
@@ -63,7 +59,7 @@ Apple Developer team is set.
 ## 3. Commands
 
 ```bash
-# Unit tests (Swift Testing, 250 tests in 34 suites, all passing on 2026-11-29). Run after every change.
+# Unit tests (Swift Testing, 234 tests in 31 suites, all passing on 2026-12-01). Run after every change.
 xcodebuild test -project "Link Manager.xcodeproj" -scheme "Link Manager" \
   -destination "platform=iOS Simulator,name=iPhone 17" -only-testing:"Link ManagerTests"
 
@@ -82,8 +78,7 @@ Debug launch arguments (`DEBUG` builds only):
 - `-seedSampleLinks` fills an empty library with the canvas sample links (`Data/SampleData.swift`).
 - `-previewShare` shows the Share Extension sheet full screen inside the app
   (`App/SharePreviewHost.swift`); add `-previewShareLinks 3`, `-previewShareFail`,
-  `-previewShareSaveFails`, `-previewShareSuggest Recipes` (fake suggestion; the Simulator only has
-  Apple Intelligence when the Mac has it turned on).
+  `-previewShareSaveFails`.
 
 ## 4. Folder map
 
@@ -95,9 +90,7 @@ Link Manager/
                 CategoryColor / CategorySymbol / BuiltInCategory, CategoryChoice, Content+Display
   Data/         Persistence, LinkSaver (+ URLExtractor, URLKey), LinkStore, CategoryStore,
                 LinkQuery (search/sort/category sections), LinkDay (+ LinkDaySection), LinkFormatting,
-                MetadataService, ThumbnailStore, LastUsedCategory, LegacyStoreMigrator, SampleData,
-                CategorySuggestion (CategorySuggester logic, settings, service; shared with the
-                extension), AppleIntelligenceCategoryModel (Foundation Models)
+                MetadataService, ThumbnailStore, LastUsedCategory, LegacyStoreMigrator, SampleData
   ViewModels/   LinkViewModel (legacy bridge: metadata backfill, refresh) + MetadataBackfill
   Features/
     Links/      LinksListView (Home, Favorites, category, unsorted), LinkRow, LinkDetailView,
@@ -304,7 +297,8 @@ The live project also has 3 old test folders. Remove these only with the founder
    without running.
 4. **Firestore rules:** never change `firebase/firestore.rules` without a test in
    `firebase/tests/rules.test.js` and `npm test`. Deploy only when the founder says so.
-5. **Never commit** `GoogleService-Info.plist`. Commit or push only when asked; work on a branch.
+5. **Never commit** `GoogleService-Info.plist`. Commit or push only when asked. Work directly on
+   `main`; the founder doesn't want feature branches.
 6. **New file the Share Extension needs?** Add it to the extension's membership in
    `project.pbxproj`, then build both targets.
 7. Don't type passwords or sign in for the founder; they sign in themselves on the simulator.

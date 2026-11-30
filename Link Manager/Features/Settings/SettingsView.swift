@@ -14,9 +14,6 @@ struct SettingsView: View {
     @State private var path: [Route] = []
     @State private var isShowingSignIn = false
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
-    /// In the App Group so the Share Extension reads it too (canvas: Settings · Suggest Categories).
-    @AppStorage(CategorySuggestionSettings.key, store: PersistenceController.sharedDefaults)
-    private var suggestCategories = true
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -24,21 +21,6 @@ struct SettingsView: View {
                 accountSection
 
                 if account.user != nil { SyncSection() }
-
-                Section {
-                    Toggle(isOn: $suggestCategories) {
-                        SettingsLabel("Suggest Categories", symbol: "sparkles", color: .purple)
-                    }
-                    NavigationLink(value: Route.shareHelp) {
-                        SettingsLabel("Save from Other Apps", symbol: "square.and.arrow.up", color: .indigo)
-                    }
-                } header: {
-                    Text("Saving")
-                } footer: {
-                    Text(suggestCategories
-                         ? "New links get a category picked from their title and the sites you save. It all happens on this iPhone; nothing is sent anywhere."
-                         : "New links go to the category you used last.")
-                }
 
                 Section("General") {
                     Picker(selection: $appearance) {
@@ -51,6 +33,10 @@ struct SettingsView: View {
                         SettingsLabel("Lock with \(lock.method.name)", symbol: lock.method.symbol, color: .green)
                     }
                     .disabled(!lock.isAvailable)
+
+                    NavigationLink(value: Route.shareHelp) {
+                        SettingsLabel("Save from Other Apps", symbol: "square.and.arrow.up", color: .indigo)
+                    }
                 }
 
                 if account.user != nil { SignOutSection() }

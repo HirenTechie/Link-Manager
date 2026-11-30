@@ -142,17 +142,8 @@ struct ShareRootView: View {
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
 
-            HStack {
-                Text("Category").foregroundStyle(.secondary)
-                Spacer()
-                SuggestionStatusLabel(status: model.suggestionStatus)
-            }
-            .font(.footnote)
-            .padding(.horizontal, 8)
-            .animation(.smooth(duration: 0.35), value: model.suggestionStatus)
-            ShareCategoryChips(selection: Binding(get: { model.choice }, set: { model.pick($0) }),
-                               suggested: model.suggestion)
-                .animation(.smooth(duration: 0.35), value: model.choice)
+            sectionTitle("Category", trailing: "Last used is selected")
+            ShareCategoryChips(selection: $model.choice)
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -162,7 +153,7 @@ struct ShareRootView: View {
                 .frame(minHeight: 52)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
 
-            Text(singleLinkFootnote)
+            Text("Tap Save without choosing and the link goes to Unsorted. New categories are made in the app.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -299,15 +290,6 @@ struct ShareRootView: View {
             .padding(16)
         default:
             EmptyView()
-        }
-    }
-
-    private var singleLinkFootnote: String {
-        switch model.suggestionStatus {
-        case .suggesting: "Tap Save any time. The link goes to the selected category."
-        case .suggested: "Suggested on this iPhone. Tap another category to change it."
-        case .changed: "Saved where you choose. Link Manager learns from what you pick."
-        case .lastUsed: "Tap Save without choosing and the link goes to Unsorted. New categories are made in the app."
         }
     }
 

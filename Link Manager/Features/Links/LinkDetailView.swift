@@ -1,8 +1,9 @@
 import CoreData
 import SwiftUI
 
-/// One link in full (canvas: Link detail). The system bottom toolbar holds Share, Open (the main
-/// action) and Delete.
+/// One link in full (canvas: Link detail). The picture runs under the top bar and fades into the
+/// page; tapping it opens the link. The system bottom toolbar holds Share, Open (the main action)
+/// and Delete.
 struct LinkDetailView: View {
     @ObservedObject var link: Content
 
@@ -29,26 +30,28 @@ struct LinkDetailView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ThumbnailView(stored: link.thumbIconUrl, width: nil, height: 210, cornerRadius: 22)
+                hero
 
-                Text(link.displayTitle)
-                    .font(.title.weight(.bold))
-                    .padding(.top, 16)
-                    .padding(.horizontal, 4)
-                Text(metaLine)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 6)
-                    .padding(.horizontal, 4)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(link.displayTitle)
+                        .font(.title.weight(.bold))
+                        .padding(.horizontal, 4)
+                    Text(metaLine)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 6)
+                        .padding(.horizontal, 4)
 
-                detailsCard
-                    .padding(.top, 24)
+                    detailsCard
+                        .padding(.top, 24)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, -28)
+                .padding(.bottom, 24)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
+        .ignoresSafeArea(edges: .top)
         .background(Color(.systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBar()
@@ -80,6 +83,32 @@ struct LinkDetailView: View {
             Text("This can't be undone.")
         }
         .sensoryFeedback(.success, trigger: didCopy) { _, copied in copied }
+    }
+
+    /// The picture, edge to edge, fading to the page from just past its middle. The arrow badge
+    /// sits outside the fade so it stays clear.
+    private var hero: some View {
+        Button {
+            if let url = link.url { openURL(url) }
+        } label: {
+            ThumbnailView(stored: link.thumbIconUrl, width: nil, height: 340, cornerRadius: 0)
+                .mask {
+                    LinearGradient(stops: [.init(color: .black, location: 0.55), .init(color: .clear, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "arrow.up.right")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 40, height: 40)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .padding(.trailing, 16)
+                        .padding(.bottom, 86)
+                }
+        }
+        .buttonStyle(.plain)
+        .disabled(link.url == nil)
+        .accessibilityLabel("Open link")
+        .accessibilityAddTraits(.isLink)
     }
 
     private var detailsCard: some View {

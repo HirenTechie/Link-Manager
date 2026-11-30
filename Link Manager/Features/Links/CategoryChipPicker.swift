@@ -4,8 +4,6 @@ import SwiftUI
 /// "Category" chips in New link: Unsorted, every category, and a dashed New chip (canvas: New link sheet).
 struct CategoryChipPicker: View {
     @Binding var selection: CategoryChoice?
-    /// Gets a small sparkle (canvas: AI category suggestion).
-    var suggested: Category? = nil
 
     @FetchRequest(sortDescriptors: [
         NSSortDescriptor(keyPath: \Category.sortOrder, ascending: true),
@@ -53,11 +51,6 @@ struct CategoryChipPicker: View {
             HStack(spacing: 6) {
                 Circle().fill(isSelected ? Color.white : dot).frame(width: 8, height: 8)
                 Text(name)
-                if isSuggested(choice) {
-                    Image(systemName: "sparkles")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(isSelected ? Color.white : Color.accentColor)
-                }
             }
             .font(.subheadline)
             .foregroundStyle(isSelected ? Color.white : Color.primary)
@@ -66,11 +59,6 @@ struct CategoryChipPicker: View {
             .background(isSelected ? Color.accentColor : Color(.tertiarySystemFill), in: Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isSuggested(choice) ? "\(name), suggested" : name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private func isSuggested(_ choice: CategoryChoice) -> Bool {
-        suggested != nil && choice.category == suggested
     }
 }

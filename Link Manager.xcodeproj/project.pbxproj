@@ -62,9 +62,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Components/FlowLayout.swift,
-				Data/AppleIntelligenceCategoryModel.swift,
 				Data/CategoryStore.swift,
-				Data/CategorySuggestion.swift,
 				Data/LastUsedCategory.swift,
 				Data/LegacyStoreMigrator.swift,
 				Data/LinkSaver.swift,

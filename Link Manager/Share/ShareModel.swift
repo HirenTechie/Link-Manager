@@ -40,29 +40,20 @@ final class ShareModel: ObservableObject {
     @Published var isFavorite = false
     /// A title the sharing app provided, shown on the preview card until the app fetches the real one.
     @Published private(set) var sharedTitle: String?
-    /// The category picked for this link (canvas: AI category suggestion). Last used stays selected
-    /// until it arrives, and a tap before then always wins.
-    @Published private(set) var suggestion: Category?
-    @Published private(set) var suggestionStatus: SuggestionStatus = .lastUsed
 
     let context: NSManagedObjectContext
     private let loader: () async -> (urls: [URL], title: String?)
     private let finish: () -> Void
     private let cancel: () -> Void
     private let closeDelay: Duration
-    private let suggester: CategorySuggesting
-    private var suggestionTask: Task<Void, Never>?
-    private var didPick = false
 
     init(
         context: NSManagedObjectContext,
         closeDelay: Duration = .milliseconds(1200),
         loader: @escaping () async -> (urls: [URL], title: String?),
         finish: @escaping () -> Void,
-        cancel: @escaping () -> Void,
-        suggester: CategorySuggesting? = nil
+        cancel: @escaping () -> Void
     ) {
-        self.suggester = suggester ?? CategorySuggestionService()
         self.context = context
         self.closeDelay = closeDelay
         self.loader = loader
@@ -86,45 +77,6 @@ final class ShareModel: ObservableObject {
         }
         choice = CategoryChoice(LastUsedCategory.load(in: context))
         phase = .picking
-        startSuggestion()
-    }
-
-    /// A chip tap. It always wins over a suggestion that hasn't arrived yet.
-    func pick(_ newChoice: CategoryChoice) {
-        didPick = true
-        choice = newChoice
-        suggestionStatus = SuggestionStatus.afterPick(newChoice.category, suggestion: suggestion, current: suggestionStatus)
-    }
-
-    /// For tests: returns once the suggestion has arrived or been dropped.
-    func waitForSuggestion() async { await suggestionTask?.value }
-
-    private func startSuggestion() {
-        suggestionTask?.cancel()
-        suggestion = nil
-        didPick = false
-        guard CategorySuggester.shouldSuggest(enabled: suggester.isEnabled, linkCount: urls.count), let url = urls.first else {
-            suggestionStatus = .lastUsed
-            return
-        }
-        suggestionStatus = .suggesting
-        let title = sharedTitle
-        suggestionTask = Task { [weak self] in
-            guard let self else { return }
-            let found = await suggester.suggest(for: url, title: title, in: context)
-            guard !Task.isCancelled, phase == .picking else { return }
-            suggestion = found
-            if let found {
-                if didPick {
-                    suggestionStatus = choice.category == found ? .suggested : .changed
-                } else {
-                    choice = .category(found)
-                    suggestionStatus = .suggested
-                }
-            } else {
-                suggestionStatus = didPick ? .changed : .lastUsed
-            }
-        }
     }
 
     func save() async {
