@@ -38,7 +38,9 @@ struct LinkDetailView: View {
         ZStack(alignment: .top) {
             LinkHeroPicture(stored: link.thumbIconUrl, isVideo: link.url.flatMap(YouTubeVideo.id(from:)) != nil,
                             tint: link.category?.tint.color ?? .gray,
-                            height: pictureHeight + max(0, -scrollOffset), visibleHeight: pictureHeight - cardOverlap)
+                            height: pictureHeight + max(0, -scrollOffset),
+                            visibleHeight: max(0, pictureHeight - cardOverlap - scrollOffset),
+                            pictureShift: scrollOffset > 0 ? scrollOffset * 0.3 : 0)
                 // Pulling down stretches it; scrolling up moves it a little slower than the card.
                 .offset(y: scrollOffset > 0 ? -scrollOffset * 0.3 : 0)
                 .ignoresSafeArea(edges: .top)
@@ -246,7 +248,14 @@ private struct LinkHeroPicture: View {
     let isVideo: Bool
     let tint: Color
     let height: CGFloat
+    /// How much of the picture shows above the card right now; it shrinks as the card scrolls up.
     let visibleHeight: CGFloat
+    /// How far the picture itself has moved up (it moves slower than the card).
+    let pictureShift: CGFloat
+
+    /// The play button stays centred in the part you can still see, and fades and shrinks a
+    /// little as the card covers it.
+    private var playProgress: CGFloat { min(1, max(0, (visibleHeight - 140) / 120)) }
 
     var body: some View {
         ZStack {
@@ -269,7 +278,9 @@ private struct LinkHeroPicture: View {
                     .foregroundStyle(.white)
                     .frame(width: 52, height: 52)
                     .glassEffect(.regular.tint(.black.opacity(0.25)), in: .circle)
-                    .padding(.top, visibleHeight / 2 + 4)
+                    .scaleEffect(0.8 + 0.2 * playProgress)
+                    .opacity(playProgress)
+                    .offset(y: visibleHeight / 2 - 26 + pictureShift)
             }
         }
         .accessibilityHidden(true)

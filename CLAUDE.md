@@ -59,7 +59,7 @@ Apple Developer team is set.
 ## 3. Commands
 
 ```bash
-# Unit tests (Swift Testing, 243 tests in 33 suites, all passing on 2026-12-01). Run after every change.
+# Unit tests (Swift Testing, 251 tests in 33 suites, all passing on 2026-12-01). Run after every change.
 xcodebuild test -project "Link Manager.xcodeproj" -scheme "Link Manager" \
   -destination "platform=iOS Simulator,name=iPhone 17" -only-testing:"Link ManagerTests"
 
@@ -76,7 +76,7 @@ cd firebase && npm run deploy
 
 Debug launch arguments (`DEBUG` builds only):
 - `-seedSampleLinks` fills an empty library with the canvas sample links (`Data/SampleData.swift`).
-- `-previewShare` shows the Share Extension sheet full screen inside the app
+- `-previewShare` shows the Share Extension card over a stand-in app inside the app
   (`App/SharePreviewHost.swift`); add `-previewShareLinks 3`, `-previewShareFail`,
   `-previewShareSaveFails`.
 
@@ -135,8 +135,10 @@ Naming trap: the link entity is called **`Content`**. Inside a `ViewModifier`, w
 - **`URLKey.make`** is the identity of a web address everywhere (http=https, no `www.`,
   host lowercase, no `#fragment`, no trailing `/`). Use it for any "same link?" check.
 - **`URLExtractor`** finds http(s) links in pasted/shared text; bare `www.x.com` becomes https.
-- **Metadata** (title, picture, resolved domain) is fetched by the app only, never the
-  extension: `LinkViewModel.processPendingLinks` with `MetadataBackfill` runs on launch, on
+- **Metadata** (title, picture, resolved domain) is fetched by the app. The one exception
+  (founder's call, 2026-12-01): the Share Extension fetches the **picture** for a single shared
+  link as soon as its card opens (`ShareModel.fetchPicture`, 4 s limit, never holds up Save) and
+  stores it with the link. The app's backfill: `LinkViewModel.processPendingLinks` with `MetadataBackfill` runs on launch, on
   return to foreground and after every context save (debounced 0.5 s). Pictures are files per
   device and never sync; each device fetches its own.
 - Built-in categories: `BuiltInCategory.all` (7 seeded, Entertainment and Health only in
@@ -282,7 +284,7 @@ The live project also has 3 old test folders. Remove these only with the founder
 - Firestore listener callbacks hop with `MainActor.assumeIsolated`; keep it that way.
 - Changing the Core Data model needs a new model version. Fields-only changes migrate
   automatically; v1 stores go through `LegacyStoreMigrator` before the store loads.
-- The extension must stay light: no metadata fetching, no packages beyond what it has.
+- The extension must stay light: only the one quick picture fetch above, no packages beyond what it has.
 - Left to do before App Store: paid Apple Developer team, Delete account (Apple requires it),
   publish the Google OAuth consent screen, App Check, "You were signed out" banner, Dark Mode /
   Dynamic Type AX5 / VoiceOver / small-iPhone pass (RedesignPlan P9).

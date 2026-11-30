@@ -1,9 +1,10 @@
 #if DEBUG
 import CoreData
 import SwiftUI
+import UIKit
 
-/// Debug builds only: launch with `-previewShare` to see the Share Extension sheet full screen,
-/// as if the app had shared links. Options:
+/// Debug builds only: launch with `-previewShare` to see the Share Extension card over a stand-in
+/// app, as if the app had shared links. Options:
 ///   -previewShareLinks 3     how many links were shared (default 1)
 ///   -previewShareFail        start on "No link found"
 ///   -previewShareSaveFails   make saving fail once
@@ -26,14 +27,18 @@ struct SharePreviewHost: View {
         _model = StateObject(wrappedValue: ShareModel(
             context: context,
             closeDelay: .seconds(60),
-            loader: { (Array(urls), fail ? nil : "Morning stretch routine for back pain") },
+            loader: { SharedItems(urls: Array(urls), title: fail ? nil : "Morning stretch routine for back pain",
+                                  picture: UIImage(systemName: "figure.yoga")?.pngData()) },
             finish: {},
             cancel: {}
         ))
     }
 
     var body: some View {
-        ShareRootView(model: model)
+        ShareSheetCard(onDismiss: {}) {
+            ShareRootView(model: model)
+        }
+        .background(Color(.systemGray4))
     }
 }
 
