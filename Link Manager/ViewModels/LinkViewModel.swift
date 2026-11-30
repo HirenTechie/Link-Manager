@@ -45,6 +45,7 @@ class LinkViewModel: ObservableObject {
         guard !isProcessing else { needsAnotherPass = true; return }
         isProcessing = true
         defer { isProcessing = false }
+        await refreshYouTubePicturesOnce()
         repeat {
             needsAnotherPass = false
             let work = MetadataBackfill.pending(in: context, tried: pictureTried)
@@ -59,6 +60,21 @@ class LinkViewModel: ObservableObject {
                 if await updatePicture(for: link, url: url) { markPictureTried(link) }
             }
         } while needsAnotherPass
+    }
+
+    /// Pictures saved before have YouTube's printed play button; fetch the clean ones once.
+    private func refreshYouTubePicturesOnce() async {
+        let key = "youtubePicturesCleaned"
+        guard !defaults.bool(forKey: key) else { return }
+        let links = ((try? context.fetch(Content.fetchRequest())) ?? []).filter { link in
+            link.thumbIconUrl != nil && link.url.flatMap(YouTubeVideo.id(from:)) != nil
+        }
+        var allAnswered = true
+        for link in links {
+            guard let url = link.url else { continue }
+            if await !updatePicture(for: link, url: url) { allAnswered = false }
+        }
+        if allAnswered { defaults.set(true, forKey: key) }
     }
 
     /// Waits a moment so a batch of saves (a sync bringing in links) becomes one pass.

@@ -23,7 +23,11 @@ class MetadataService {
         
         var imageData: Data?
         
-        if let imageProvider = metadata.imageProvider {
+        // YouTube's picture has a play button printed on it; the clean one lets the app draw its own.
+        if let video = YouTubeVideo.id(from: url) {
+            imageData = await Self.firstPicture(YouTubeVideo.pictureURLs(for: video))
+        }
+        if imageData == nil, let imageProvider = metadata.imageProvider {
             imageData = try? await loadData(from: imageProvider)
         }
         
@@ -35,6 +39,16 @@ class MetadataService {
         )
     }
     
+    /// The first address that answers with a picture.
+    private static func firstPicture(_ urls: [URL]) async -> Data? {
+        for url in urls {
+            guard let (data, response) = try? await URLSession.shared.data(from: url),
+                  (response as? HTTPURLResponse)?.statusCode == 200, UIImage(data: data) != nil else { continue }
+            return data
+        }
+        return nil
+    }
+
     private func loadData(from provider: NSItemProvider) async throws -> Data? {
         if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
             let item = try await provider.loadItem(forTypeIdentifier: UTType.image.identifier)
@@ -66,5 +80,34 @@ class MetadataService {
             host.removeFirst(prefix.count)
         }
         return host
+    }
+}
+
+/// A YouTube video's id, from any of the addresses YouTube shares.
+nonisolated enum YouTubeVideo {
+    static func id(from url: URL) -> String? {
+        guard let host = url.host?.lowercased() else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        let found: String?
+        if host == "youtu.be" {
+            found = parts.first
+        } else if host == "youtube.com" || host.hasSuffix(".youtube.com") {
+            if parts.first == "watch" {
+                found = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "v" }?.value
+            } else if parts.count >= 2, ["shorts", "embed", "live"].contains(parts[0]) {
+                found = parts[1]
+            } else {
+                found = nil
+            }
+        } else {
+            found = nil
+        }
+        guard let found, found.count >= 6, found.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+        return found
+    }
+
+    /// The sharp 16:9 picture first, then a smaller one every video has.
+    static func pictureURLs(for id: String) -> [URL] {
+        ["maxresdefault", "mqdefault"].compactMap { URL(string: "https://i.ytimg.com/vi/\(id)/\($0).jpg") }
     }
 }

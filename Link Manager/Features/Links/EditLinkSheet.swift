@@ -18,6 +18,7 @@ struct EditLinkSheet: View {
     @State private var didLoad = false
     @State private var urlError = false
     @State private var isRefreshing = false
+    @State private var refreshCount = 0
     @State private var confirmingDelete = false
     @State private var saveFailed = false
 
@@ -25,13 +26,10 @@ struct EditLinkSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    VStack(spacing: 8) {
-                        ThumbnailView(stored: link.thumbIconUrl, width: 96, height: 96, cornerRadius: 20)
-                        Button(isRefreshing ? "Refreshing…" : "Refresh preview", action: refreshPreview)
-                            .disabled(isRefreshing)
-                    }
-                    .frame(maxWidth: .infinity)
+                    preview
+                        .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
 
                 Section("Details") {
@@ -144,6 +142,48 @@ struct EditLinkSheet: View {
         dismiss()
     }
 
+    /// The picture wide, as sites make them, with Refresh as a glass button on it. While it
+    /// refreshes the picture softens and settles back; the new one then fades in.
+    private var preview: some View {
+        Color.clear
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay {
+                GeometryReader { box in
+                    ThumbnailView(stored: link.thumbIconUrl, width: nil, height: box.size.height, cornerRadius: 24)
+                        .id(link.thumbIconUrl)
+                        .transition(.opacity.combined(with: .scale(scale: 1.04)))
+                }
+                .blur(radius: isRefreshing ? 14 : 0)
+                .scaleEffect(isRefreshing ? 0.97 : 1)
+                .opacity(isRefreshing ? 0.75 : 1)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
+            }
+            .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
+            .overlay(alignment: .bottomTrailing) {
+                Button(action: refreshPreview) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.body.weight(.semibold))
+                        .symbolEffect(.rotate, isActive: isRefreshing)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .disabled(isRefreshing)
+                .accessibilityLabel(isRefreshing ? "Refreshing preview" : "Refresh preview")
+                .padding(12)
+                .sensoryFeedback(.success, trigger: refreshCount)
+            }
+            .animation(.smooth(duration: 0.45), value: isRefreshing)
+            .animation(.smooth(duration: 0.45), value: link.thumbIconUrl)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Preview")
+    }
+
     private func refreshPreview() {
         guard let url = URL(string: urlString.trimmingCharacters(in: .whitespacesAndNewlines)), url.scheme != nil else {
             urlError = true
@@ -151,9 +191,13 @@ struct EditLinkSheet: View {
         }
         isRefreshing = true
         Task {
+            // At least a moment, so the spinner reads as work done rather than a flicker.
+            async let pause: Void = { try? await Task.sleep(for: .milliseconds(600)) }()
             await viewModel.updateMetadata(for: link, url: url)
+            await pause
             title = link.title ?? title
             isRefreshing = false
+            refreshCount += 1
         }
     }
 }

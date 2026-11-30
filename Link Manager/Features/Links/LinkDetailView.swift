@@ -1,9 +1,9 @@
 import CoreData
 import SwiftUI
 
-/// One link in full (canvas: Link detail). The picture runs under the top bar and fades into the
-/// page; tapping it opens the link. The system bottom toolbar holds Share, Open (the main action)
-/// and Delete.
+/// One link in full (canvas: Link detail). The picture stays put at the top, behind the bar, and
+/// the details scroll up over it as a card; tapping the picture opens the link. The system bottom
+/// toolbar holds Share, Open (the main action) and Delete.
 struct LinkDetailView: View {
     @ObservedObject var link: Content
 
@@ -15,6 +15,13 @@ struct LinkDetailView: View {
     @State private var isMoving = false
     @State private var confirmingDelete = false
     @State private var didCopy = false
+    @State private var showsFullTitle = false
+    /// How far the details have scrolled; below zero is a pull down, which stretches the picture.
+    @State private var scrollOffset: CGFloat = 0
+
+    private let pictureHeight: CGFloat = 400
+    /// How much of the picture the card covers before you scroll.
+    private let cardOverlap: CGFloat = 36
 
     var body: some View {
         Group {
@@ -28,30 +35,34 @@ struct LinkDetailView: View {
     }
 
     private var content: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                hero
+        ZStack(alignment: .top) {
+            LinkHeroPicture(stored: link.thumbIconUrl, isVideo: link.url.flatMap(YouTubeVideo.id(from:)) != nil,
+                            tint: link.category?.tint.color ?? .gray,
+                            height: pictureHeight + max(0, -scrollOffset), visibleHeight: pictureHeight - cardOverlap)
+                // Pulling down stretches it; scrolling up moves it a little slower than the card.
+                .offset(y: scrollOffset > 0 ? -scrollOffset * 0.3 : 0)
+                .ignoresSafeArea(edges: .top)
 
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(link.displayTitle)
-                        .font(.title.weight(.bold))
-                        .padding(.horizontal, 4)
-                    Text(metaLine)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 6)
-                        .padding(.horizontal, 4)
+            ScrollView {
+                VStack(spacing: 0) {
+                    // The picture shows through here, and a tap on it opens the link.
+                    Color.clear
+                        .frame(height: pictureHeight - cardOverlap)
+                        .contentShape(Rectangle())
+                        .onTapGesture { if let url = link.url { openURL(url) } }
+                        .accessibilityElement()
+                        .accessibilityLabel(link.url.flatMap(YouTubeVideo.id(from:)) != nil ? "Play video" : "Open link")
+                        .accessibilityAddTraits(.isLink)
 
-                    detailsCard
-                        .padding(.top, 24)
+                    card
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, -28)
-                .padding(.bottom, 24)
             }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+                scrollOffset = offset
+            }
+            .scrollIndicators(.hidden)
+            .ignoresSafeArea(edges: .top)
         }
-        .scrollIndicators(.hidden)
-        .ignoresSafeArea(edges: .top)
         .background(Color(.systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBar()
@@ -85,30 +96,35 @@ struct LinkDetailView: View {
         .sensoryFeedback(.success, trigger: didCopy) { _, copied in copied }
     }
 
-    /// The picture, edge to edge, fading to the page from just past its middle. The arrow badge
-    /// sits outside the fade so it stays clear.
-    private var hero: some View {
-        Button {
-            if let url = link.url { openURL(url) }
-        } label: {
-            ThumbnailView(stored: link.thumbIconUrl, width: nil, height: 340, cornerRadius: 0)
-                .mask {
-                    LinearGradient(stops: [.init(color: .black, location: 0.55), .init(color: .clear, location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "arrow.up.right")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: 40, height: 40)
-                        .glassEffect(.regular.interactive(), in: .circle)
-                        .padding(.trailing, 16)
-                        .padding(.bottom, 86)
-                }
+    /// Title, site and details on a sheet of the page colour that slides over the picture.
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Three lines at most, so a long title never pushes the details away; tap for all of it.
+            Text(link.displayTitle)
+                .font(.title2.weight(.bold))
+                .lineLimit(showsFullTitle ? nil : 3)
+                .padding(.horizontal, 4)
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation(.smooth(duration: 0.35)) { showsFullTitle.toggle() } }
+                .accessibilityAddTraits(.isHeader)
+            Text(metaLine)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.top, 6)
+                .padding(.horizontal, 4)
+
+            detailsCard
+                .padding(.top, 24)
         }
-        .buttonStyle(.plain)
-        .disabled(link.url == nil)
-        .accessibilityLabel("Open link")
-        .accessibilityAddTraits(.isLink)
+        .padding(.horizontal, 16)
+        .padding(.top, 24)
+        .padding(.bottom, 32)
+        .frame(maxWidth: .infinity, minHeight: 640, alignment: .topLeading)
+        .background(
+            Color(.systemGroupedBackground),
+            in: UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous)
+        )
+        .shadow(color: .black.opacity(0.18), radius: 16, y: -4)
     }
 
     private var detailsCard: some View {
@@ -219,5 +235,43 @@ struct LinkDetailView: View {
             try? await Task.sleep(for: .milliseconds(300))
             try? LinkStore(context: context).delete([doomed])
         }
+    }
+}
+
+/// The picture behind Link detail: it fills the top edge to edge, under the bar, and stays put
+/// while the card scrolls over it. A video gets a small play button of our own (YouTube's printed
+/// one is gone), centred in the part the card doesn't cover.
+private struct LinkHeroPicture: View {
+    let stored: String?
+    let isVideo: Bool
+    let tint: Color
+    let height: CGFloat
+    let visibleHeight: CGFloat
+
+    var body: some View {
+        ZStack {
+            if stored == nil {
+                LinearGradient(colors: [tint.opacity(0.45), tint.opacity(0.15)], startPoint: .top, endPoint: .bottom)
+                Image(systemName: "link")
+                    .font(.system(size: 40, weight: .medium))
+                    .foregroundStyle(.secondary)
+            } else {
+                ThumbnailView(stored: stored, width: nil, height: height, cornerRadius: 0)
+            }
+        }
+        .frame(height: height)
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .overlay(alignment: .top) {
+            if isVideo && stored != nil {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .glassEffect(.regular.tint(.black.opacity(0.25)), in: .circle)
+                    .padding(.top, visibleHeight / 2 + 4)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

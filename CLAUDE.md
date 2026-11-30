@@ -59,7 +59,7 @@ Apple Developer team is set.
 ## 3. Commands
 
 ```bash
-# Unit tests (Swift Testing, 234 tests in 31 suites, all passing on 2026-12-01). Run after every change.
+# Unit tests (Swift Testing, 243 tests in 33 suites, all passing on 2026-12-01). Run after every change.
 xcodebuild test -project "Link Manager.xcodeproj" -scheme "Link Manager" \
   -destination "platform=iOS Simulator,name=iPhone 17" -only-testing:"Link ManagerTests"
 
